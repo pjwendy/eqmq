@@ -360,6 +360,7 @@ class Me:
     Air: int = 0            # seconds of air left under water (full whenever you can breathe; at none you drown)
     MaxAir: int = 0         # seconds of air at most (Stamina, Lung Capacity)
     InWater: bool = False   # in water (the server's water map at our position: swimming, head above or under)
+    Mounted: bool = False   # on a mount (a horse, a drogmor): the server moves us at its speed; it meditates as sitting
     BankMoney: int = 0      # the coin in our bank, in copper (bot.bank_coin moves it, beside a banker)
     Gender: int = 0         # 0 male, 1 female, 2 neutral
     Resists: Resists = Resists()  # magic, cold, fire, poison, disease now
@@ -432,7 +433,7 @@ class Me:
             Platinum=m.platinum, Gold=m.gold, Silver=m.silver, Copper=m.copper, Haters=tuple(m.haters),
             Weight=m.weight, Capacity=m.capacity, RaceBit=m.race_bit,
             ExpPct=m.exp_pct, AAExpPct=m.aa_exp_pct, AAPoints=m.aa_points, AASplit=m.aa_split, RunSpeed=m.run_speed,
-            Disciplines=tuple(m.disciplines), GameHour=m.game_hour, Air=m.air, MaxAir=m.max_air, InWater=m.in_water, BankMoney=m.bank_copper,
+            Disciplines=tuple(m.disciplines), GameHour=m.game_hour, Air=m.air, MaxAir=m.max_air, InWater=m.in_water, Mounted=m.mounted, BankMoney=m.bank_copper,
             Resists=Resists.from_pb(m.resists), GearResists=Resists.from_pb(m.gear_resists),
         )
 
