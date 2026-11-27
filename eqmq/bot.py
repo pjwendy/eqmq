@@ -948,6 +948,17 @@ class Bot:
         cmd.parcel_send.quantity = quantity
         return await self.command(cmd)
 
+    async def send_money(self, npc: Spawn | int, to: str, platinum: int, note: str = "") -> CommandResult:
+        """Send platinum you carry as a parcel to a character, at a parcel merchant whose window is open (the server stages it from your
+        purse, as the client's coin move into the parcel window does). One parcel every 30 seconds, as for items."""
+        cmd = pb.Command()
+        cmd.parcel_send.npc_id = npc if isinstance(npc, int) else npc.ID
+        cmd.parcel_send.slot = -1
+        cmd.parcel_send.to = to
+        cmd.parcel_send.note = note[:127]
+        cmd.parcel_send.quantity = int(platinum)
+        return await self.command(cmd)
+
     async def retrieve_parcel(self, npc: Spawn | int, parcel: "Parcel") -> CommandResult:
         """Take a parcel (Merchant.Parcels) from an open parcel merchant's window into your bags."""
         cmd = pb.Command()
