@@ -252,6 +252,7 @@ Instantiate every MQPlugin subclass found in directory/*.py (files starting with
 | `Buffs` | `tuple` |
 | `BotSkip` | `int` |
 | `BotSkipType` | `int` |
+| `Loot` | `int` |
 
 | Property | |
 |---|---|
