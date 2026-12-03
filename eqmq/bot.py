@@ -264,6 +264,7 @@ class Bot:
         for t in pending:
             t.cancel()
         if self._refused:
+            await self.close(hold=True)  # (the connection and the receiver ended before the Bot is dropped: nothing to say goodbye to)
             raise self._refused
         if not self._ready.is_set():
             await self.close()
@@ -283,6 +284,14 @@ class Bot:
         await self._net.close()
         if self._receiver:
             self._receiver.cancel()
+            if self._receiver is not asyncio.current_task():
+                # (waited for: a receiver only cancelled, its Bot dropped at once, was destroyed by the garbage collector while still
+                # pending, and its frames() stream closed mid-await: "Task was destroyed but it is pending!" and "aclose(): asynchronous
+                # generator is already running" in the runner's log, eq2, 2 Dec)
+                try:
+                    await asyncio.wait_for(asyncio.shield(self._receiver), 2.0)
+                except (asyncio.CancelledError, asyncio.TimeoutError, Exception):  # noqa: BLE001 (it's ending: how isn't ours)
+                    pass
         self._closed.set()
 
     async def wait_closed(self) -> None:
