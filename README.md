@@ -68,7 +68,7 @@ The TLOs are properties of the `Bot`. Each one returns a fresh, read-only object
 
 | TLO | | MQ2 |
 |---|---|---|
-| `bot.Me` | You: `Name`, `Level`, `ClassID`, `RaceID`, `Gender` (0 male, 1 female, 2 neutral), `CurrentHPs`/`MaxHPs`/`PctHPs`, mana and endurance the same way, `X`/`Y`/`Z`/`Heading`/`Loc`, `TargetID`, `Sitting`/`Standing`, `Combat` (auto-attack), `Casting`/`CastingID`, `Gems` and `Gem(n or name)`, `Buffs` and `Buff(name)`, coin (`Platinum`... and `Money` in copper), `Weight`/`Capacity`/`Encumbered`, `Haters`/`Engaged`, `ExpPct`, `AAExpPct`, `AAPoints`, `AASplit`, `RunSpeed`, `Air`/`MaxAir` (seconds of breath under water), `GameHour`, `Disciplines` | `${Me}` |
+| `bot.Me` | You: `Name`, `Level`, `ClassID`, `RaceID`, `Gender` (0 male, 1 female, 2 neutral), `CurrentHPs`/`MaxHPs`/`PctHPs`, mana and endurance the same way, `X`/`Y`/`Z`/`Heading`/`Loc`, `TargetID`, `Sitting`/`Standing`, `Combat` (auto-attack), `Casting`/`CastingID`, `Gems` and `Gem(n or name)`, `Buffs` and `Buff(name)`, coin (`Platinum`... and `Money` in copper; `BankMoney`, the bank's, in copper), `Weight`/`Capacity`/`Encumbered`, `Haters`/`Engaged`, `ExpPct`, `AAExpPct`, `AAPoints`, `AASplit`, `RunSpeed`, `Air`/`MaxAir` (seconds of breath under water), `InWater`, `Mounted`, `GameHour` and `Night`, `Disciplines` | `${Me}` |
 | `bot.Target` | Your target, as a `Spawn` (or `None`) | `${Target}` |
 | `bot.Spawn(search)`, `bot.Spawns(search)`, `bot.SpawnCount(search)`, `bot.NearestSpawn(n, search)` | Spawns in the zone matching an MQ2-style search | `${Spawn[]}`, `${SpawnCount[]}`, `${NearestSpawn[]}` |
 | `bot.Group` | `All` (members, you first: each a `GroupMember` with `Name`, `ID`, `Leader`, `Bot` and `Buffs`, what is on it), `Members`, `Leader`, `Member(n or name)` | `${Group}` |
@@ -85,7 +85,10 @@ A `Spawn` has `ID`, `Name`, `Type` (`PC`, `NPC`, `Pet`, `Bot`, `Corpse`), `Level
 `RaceID`, `X`/`Y`/`Z`/`Heading`/`Loc`, `PctHPs`, `PctMana`, `TargetID` (for a mob in a fight, who it's
 hitting), `OwnerID` (pets), `Headless` (another headless character), `Gender` (0 male, 1 female, 2 neutral), `Primary` and `Secondary` (the item
 materials held in the hands, to draw a model with), `CastingID` (the spell it is casting, 0 if none: `Casting`), `Status` (bits: 1 mezzed, 2 rooted,
-4 stunned, 8 feared or fleeing, 16 charmed: `Mezzed`, `Rooted`, `Stunned`, `Feared`, `Charmed`), `Distance` (from you) and, for an NPC, `AggroRange` (the radius it notices you in, 0 if it never aggros), `Buffs` (an NPC that is fighting, or has you on its hate list: the spells on it), `AssistRange` (the radius in which it calls others) and `Aggro` (bits: 1 hostile on sight, 2 may aggro, 4 aggros even a character it cons grey to), by the server's own aggro rules: `KOS`, `MayAggro`, `AggrosGrey` and `WillAggro(my_level, invisible)` read them.
+4 stunned, 8 feared or fleeing, 16 charmed, 32 in water: `Mezzed`, `Rooted`, `Stunned`, `Feared`, `Charmed`, `InWater`), `Distance` (from you) and, for an NPC, `AggroRange` (the radius it notices you in, 0 if it never aggros), `Buffs` (an NPC that is fighting, or has you on its hate list: the spells on it), `AssistRange` (the radius in which it calls others) and `Aggro` (bits: 1 hostile on sight, 2 may aggro, 4 aggros even a character it cons grey to), by the server's own aggro rules: `KOS`, `MayAggro`, `AggrosGrey` and `WillAggro(my_level, invisible)` read them.
+An NPC's corpse has `Loot` (1 yours to loot, 2 another group's kill, which the server won't let you loot yet, 0 can't
+tell). One of your own bots has `BotSkip`, why its AI last didn't cast in the past 3 seconds (`BOT_SKIPS`: out of range,
+no mana, no line of sight, ...), and `BotSkipType`, the bot spell type it refused.
 
 **Spawn searches** use a subset of MQ2's syntax: `pc`, `npc`, `pet`, `bot`, `corpse`, `headless`,
 `id <n>`, `radius <n>`, `zradius <n>`, `range <min> <max>` (levels), and any other words match the
@@ -114,8 +117,9 @@ mob died shows up in state and events, as it would on a player's screen.
 | `consider(spawn)` | A `Consider`: `Color` (`green`, `lightblue`, `blue`, `white`, `yellow`, `red`, `grey`) and `Faction` (`ally` ... `scowls`). |
 | `loot(corpse, peek=False, only=None)` | Loot a corpse. A `LootResult`: the `Items` taken, coin, and what's `Left` on it. `peek`: take nothing, see what's there (`Left`); `only`: take just these item names. The server refuses every item while something is on the cursor. |
 | `open_merchant(npc)`, `buy(npc, slot, qty)`, `sell(npc, item, qty)`, `close_merchant(npc)` | Shopping. `open_merchant` returns the merchant's list. |
-| `send_parcel(npc, item, to, note)`, `retrieve_parcel(npc, parcel)` | Parcels, at an open parcel merchant: `open_merchant` returns `ParcelMerchant` and the `Parcels` waiting for you (`Parcel`: `Name`, `Quantity`, `From`, `Note`). Not attuned items, nor no-drop ones unless the server lets no-drop be traded (`World:FVNoDropFlag`); one parcel every 30 seconds. |
-| `give(npc, item, qty, more=None, coin=None)` | Hand items to an NPC beside you, as the trade window does (a quest's hand-in): up to eight in one trade. `coin=(platinum, gold, silver, copper)` puts coin in the trade too ("a bear skin and 15 gold": scripts compare each coin exactly); a coin you're short of is made from a bigger one, and with not enough (`eqmq.coin_payable`) nothing is given. |
+| `send_parcel(npc, item, to, note)`, `send_money(npc, to, platinum, note)`, `retrieve_parcel(npc, parcel)` | Parcels, at an open parcel merchant: `open_merchant` returns `ParcelMerchant` and the `Parcels` waiting for you (`Parcel`: `Name`, `Quantity`, `From`, `Note`). Not attuned items, nor no-drop ones unless the server lets no-drop be traded (`World:FVNoDropFlag`); one parcel every 30 seconds. `send_money` sends platinum from your purse as a money parcel. |
+| `bank_coin(copper, to_bank=True)` | Coin between your purse and your bank, beside a banker, as the bank window does (`Me.BankMoney`). |
+| `give(npc, item, qty, more=None, coin=None)` | Hand items to an NPC beside you, as the trade window does (a quest's hand-in): up to eight in one trade. `coin=(platinum, gold, silver, copper)` puts coin in the trade too ("a bear skin and 15 gold": scripts compare each coin exactly); a coin you're short of is made from a bigger one, and with not enough (`eqmq.coin_payable`) nothing is given. A guildmate who is a headless session beside you can be given an item too (one item, no coin): the server plays both sides of the trade window. |
 | `move_item(from_slot, to_slot)` | Move items between inventory, bags, worn slots and the bank. |
 | `click_object(object_id)`, `combine(container_slot)`, `close_object()` | Tradeskills. `click_object` opens a world container (an oven, forge, loom, brew barrel, kiln...) by its id in the zone's object table, within reach; fill it with `move_item(slot, WORLD_SLOT + n)`; `combine()` (default `WORLD_CONTAINER`) is the Combine button, or pass an inventory bag's slot for a portable container. The product and any skill-up come as items and text. Products land on the cursor (one already there queues the next behind it: empty it between combines). |
 | `click_door(door_id)` | Click a door by its id, as the client does (stand within reach first): a teleporter or a Plane of Knowledge book takes you where it goes (`ZoneChange`). |
@@ -124,6 +128,7 @@ mob died shows up in state and events, as it would on a player's screen.
 | `aa_exp(percent)`, `buy_aa(rank_id)` | AA: the share of experience going to AA (the client's slider; 0 off), and one rank of an ability bought with a point (`rank_id` is the `aa_ranks.id` of the next rank; the server checks the level, the price and the prerequisites and says why when it won't). AA experience only starts at level 51. |
 | `destroy(item)` | Destroy an item, as the client's Destroy button. |
 | `pack_give(bot, item)`, `pack_list(bot)`, `pack_take(bot, slot)` | A bot's pack (`^pack`): what it carries in its general slots and bags, as `PackItem`s; put an item in, take one back to your cursor. |
+| `bank_put(bot, pack_slot)`, `bank_take(bot, bank_slot)`, `bank_list(bot)` | A bot's own bank (`^bank`, 24 slots and their bags), beside a banker: from its pack into the bank and back. |
 | `ability(name)` | A combat ability: kick, bash, backstab, taunt, frenzy, the monk strikes; sneak, hide, feign death (`ABILITIES`). |
 | `discipline(spell_id)` | A discipline you know (`Me.Disciplines`). |
 | `pet(command)`, `Pet()` | Command your pet (`"attack"`, `"back off"`, `"follow"`, `"taunt on"`, ... `PET_COMMANDS`); your pet. |
@@ -132,6 +137,8 @@ mob died shows up in state and events, as it would on a player's screen.
 | `buff_remove(who, slot)` | Click a beneficial buff off yourself (`None`) or one of your bots, by its slot (`Buff.Slot`; `Me.Buffs` and `BotGear.Buffs` carry slots), as the buff window does. |
 | `raid_invite(who)`, `raid_remove(who)`, `raid_move(who, group)` | Raids, as the raid window: invite a player who is ungrouped or leads a group (the whole group comes in) or a bot of yours, making a raid if you have none; take a member out (None: leave); move a member to raid group 0-11 (None: no group). A headless character accepts a guildmate's or a GM's raid invite by itself and leaves anyone else's unanswered. |
 | `spawn_bots(names)`, `give_to_bot(name, item, slot)` | Spawn and group your EQEmu bots; hand one an item. |
+| `heal_hold(seconds)` | No heals on you from bots for a while (0 lifts it): a raid puller on a mob's hate list before the tank has it, since a heal on someone hated puts the healer on that hate list too. |
+| `recover_corpses(zone="", x=0, y=0, z=0)` | Have the server recover your corpses as a GM would, every one of them brought to you and raised 100% (only where the server's `HeadlessClients:RecoverCorpses` rule is on; refused with why otherwise). With a zone and spot, you're moved there first. |
 | `wait_zoned(timeout)` | Wait for the next zone change (after dying, or a teleport). |
 | `walk_time(distance)` | A sensible timeout for walking that far at your current run speed. |
 
@@ -158,6 +165,11 @@ Typed events, with `@bot.on(kind)`:
 | `zone` | A `ZoneChange` |
 | `death` | A `Death` (yours): `Killer` |
 | `skill` | A `SkillUp` |
+| `state` | Each frame's changes, a list of `(kind, spawn id)`: `hater_added`, `hater_removed`, `spawn_added`, `spawn_removed`, `target`, `zone`, `bots`, `inventory` |
+
+`bot.wait_for(predicate, timeout)` waits for a frame whose changes make `predicate(changes)` true, instead of
+polling: `await bot.wait_for(lambda ch: any(k == "hater_added" for k, _ in ch), 5)`. `bot.wait_closed()` waits
+until the session ends.
 
 And MQ2's `#event` patterns, matched against every line: `#*#` matches anything, `#1#` to `#9#`
 capture.

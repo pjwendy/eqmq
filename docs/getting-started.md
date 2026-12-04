@@ -51,7 +51,7 @@ async def main():
     print(f"{me.Name}, level {me.Level}, {me.PctHPs}% HP, in {bot.Zone.Name} at {me.Loc}")
 
     for s in bot.Spawns("npc radius 150"):
-        print(f"  {s.Name}, level {s.Level}, {s.Distance:.0f} away{', after us' if s.WillAggro else ''}")
+        print(f"  {s.Name}, level {s.Level}, {s.Distance:.0f} away{', would aggro us' if s.WillAggro(me.Level) else ''}")
 
     await bot.close()
 
@@ -112,6 +112,12 @@ async def died(killer):
 
 There are typed events too, for what isn't a line of text (a zone change, a death, a skill-up, a
 loot window): `@bot.on("death")`, `@bot.on("zone")` and the others are in [reference.md](reference.md#results-and-events).
+`@bot.on("state")` gets each frame's changes (a hater added, a spawn gone, the target changed), and
+`await bot.wait_for(predicate, timeout)` waits for the frame that matters instead of polling:
+
+```python
+await bot.wait_for(lambda changes: any(k == "hater_added" for k, _ in changes), timeout=30)
+```
 
 ## 6. Bots
 
@@ -124,7 +130,7 @@ await bot.spawn_bots(["Brokkar"])                       # ^botspawn, and invite 
 await bot.DoCommand("/bot ^attack spawned")             # the bots attack your target
 ```
 
-`bot.Group` then shows them, `bot.Bots` lists the spawned ones (as spawns), and `bot.BotGear` every bot
+`bot.Group` then shows them, `bot.Bots()` lists the spawned ones (as spawns), and `bot.BotGear()` every bot
 the character owns with what each one wears and its buffs. The fork adds bot commands of its own: `^pack` (a bot carries things for you),
 `^bank`, `^feign` and `^corpsedrag`; see the server's [Bots](https://github.com/pjwendy/Server/blob/headless/docs/headless.md#bots).
 `examples/bot_group.py` spawns the bots, groups them and fights the nearest easy mob together.

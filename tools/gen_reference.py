@@ -51,16 +51,29 @@ def sig(obj, name):
     return f"{name}{s}"
 
 
+_FIELD_NOTE = re.compile(r"^    ([A-Za-z_][A-Za-z0-9_]*)\s*:[^#]*#\s*(.*\S)\s*$")
+
+
+def field_notes(cls):
+    """A dataclass field's meaning: the comment at the end of its line in the class's source."""
+    try:
+        lines = inspect.getsource(cls).splitlines()
+    except (OSError, TypeError):
+        return {}
+    return {m.group(1): m.group(2) for m in map(_FIELD_NOTE.match, lines) if m}
+
+
 def class_section(name, cls):
     md = [f"### {name}", ""]
     doc = inspect.getdoc(cls)
     if doc and not auto_doc(cls, doc):
         md += [doc, ""]
     if dataclasses.is_dataclass(cls):
-        rows = [f"| `{f.name}` | `{esc(str(f.type).replace('typing.', ''))}` |" for f in dataclasses.fields(cls)
-                if not f.name.startswith("_")]
+        notes = field_notes(cls)
+        rows = [f"| `{f.name}` | `{esc(str(f.type).replace('typing.', ''))}` | {esc(notes.get(f.name, '')).replace('<', '&lt;')} |"
+                for f in dataclasses.fields(cls) if not f.name.startswith("_")]
         if rows:
-            md += ["| Field | Type |", "|---|---|", *rows, ""]
+            md += ["| Field | Type | |", "|---|---|---|", *rows, ""]
     props, methods = [], []
     for n, member in inspect.getmembers(cls):
         if n.startswith("_"):

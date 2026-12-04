@@ -78,7 +78,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `event(pattern: str) -> Callable` | MQ2 #event: @bot.event("#1# tells you, '#2#'") is called with the captures. |
 | `async face(spawn: Spawn \| int \| None = None) -> CommandResult` | Turn to face a spawn (None: your target), as /face. Melee needs you facing your target. |
 | `free_book_slot() -> int \| None` |  |
-| `async give(npc: Spawn \| int, item: Item \| int, quantity: int = 0, more: list[tuple[Item \| int, int]] \| None = None, coin: tuple[int, int, int, int] \| None = None) -> CommandResult` | Hand an item from your inventory (all of a stack by default) to an NPC beside you, as the trade window does: its script takes it (a quest's hand-in). Not while it's fighting. A player of your guild that is a headless session in the same zone works too (the server plays both sides of the trade window; a no-drop item is refused). more: further (item or slot, quantity) in the same trade, up to seven (a hand-in of several: the script looks at the whole trade). coin: (platinum, gold, silver, copper) put in the trade's coin slots with the items, to an NPC only (a quest's "a bear skin and 15 gold": scripts compare each coin exactly, so give (0, 15, 0, 0), not (1, 5, 0, 0)). A coin you're short of is made from a bigger one, as the client's change does; not enough coin (coin_payable): nothing is given, an error. Needs a server from 4 Dec 2026 (an older one gives the items without the coin). |
+| `async give(npc: Spawn \| int, item: Item \| int, quantity: int = 0, more: list[tuple[Item \| int, int]] \| None = None, coin: tuple[int, int, int, int] \| None = None) -> CommandResult` | Hand an item from your inventory (all of a stack by default) to an NPC beside you, as the trade window does: its script takes it (a quest's hand-in). Not while it's fighting. A player of your guild that is a headless session in the same zone works too, one item and no coin (the server plays both sides of the trade window; no-drop items only where the server's World:FVNoDropFlag lets them be traded, attuned ones never). more: further (item or slot, quantity) in the same trade, up to seven (a hand-in of several: the script looks at the whole trade). coin: (platinum, gold, silver, copper) put in the trade's coin slots with the items, to an NPC only (a quest's "a bear skin and 15 gold": scripts compare each coin exactly, so give (0, 15, 0, 0), not (1, 5, 0, 0)). A coin you're short of is made from a bigger one, as the client's change does; not enough coin (coin_payable): nothing is given, an error. Needs a server from 4 Dec 2026 (an older one gives the items without the coin). |
 | `async give_to_bot(bot_name: str, item: Item \| int, slot: int \| None = None, timeout: float = 5) -> CommandResult` | Hand an item from your inventory to one of your bots (^inventorygive), optionally into a worn slot. Whatever it wore there comes back to your cursor. Not while engaged. |
 | `async gm_zone(short_name: str, timeout: float = 90) -> ZoneChange` | Zone with the GM command #zone (needs GM status) and wait until in the new zone. |
 | `async group(text: str) -> CommandResult` |  |
@@ -109,7 +109,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async scribe(scroll: Item, book_slot: int \| None = None) -> CommandResult` | Scribe a spell scroll from your inventory into the spellbook, as the client: pick it up, write it into a free page. |
 | `async sell(npc: Spawn \| int, item: Item \| int, quantity: int = 0) -> CommandResult` | Sell an item from your inventory (all of a stack by default) to an open merchant. |
 | `async send_money(npc: Spawn \| int, to: str, platinum: int, note: str = ) -> CommandResult` | Send platinum you carry as a parcel to a character, at a parcel merchant whose window is open (the server stages it from your purse, as the client's coin move into the parcel window does). One parcel every 30 seconds, as for items. |
-| `async send_parcel(npc: Spawn \| int, item: Item \| int, to: str, note: str = , quantity: int = 0) -> CommandResult` | Send an item from your inventory (all of a stack by default) as a parcel to a character, at a parcel merchant whose window is open. Not no-drop items. The server allows one parcel every 30 seconds (Parcel:ParcelDeliveryDelay); a refusal comes as the merchant's tell. |
+| `async send_parcel(npc: Spawn \| int, item: Item \| int, to: str, note: str = , quantity: int = 0) -> CommandResult` | Send an item from your inventory (all of a stack by default) as a parcel to a character, at a parcel merchant whose window is open. Not attuned items, nor no-drop ones unless the server's World:FVNoDropFlag lets them be traded. The server allows one parcel every 30 seconds (Parcel:ParcelDeliveryDelay); a refusal comes as the merchant's tell. |
 | `async sit(sit: bool = True) -> CommandResult` |  |
 | `async spawn_bots(names: list[str], group: bool = True, pause: float = 1.5) -> list[Spawn]` | Spawn your EQEmu bots (^botspawn) and, by default, invite them so they follow you. |
 | `async stand() -> CommandResult` |  |
@@ -129,10 +129,10 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 
 ### CommandResult
 
-| Field | Type |
-|---|---|
-| `ok` | `bool` |
-| `error` | `str` |
+| Field | Type | |
+|---|---|---|
+| `ok` | `bool` |  |
+| `error` | `str` |  |
 
 ### Refused
 
@@ -160,52 +160,52 @@ Instantiate every MQPlugin subclass found in directory/*.py (files starting with
 
 ### Me
 
-| Field | Type |
-|---|---|
-| `ID` | `int` |
-| `Name` | `str` |
-| `Level` | `int` |
-| `ClassID` | `int` |
-| `RaceID` | `int` |
-| `CurrentHPs` | `int` |
-| `MaxHPs` | `int` |
-| `CurrentMana` | `int` |
-| `MaxMana` | `int` |
-| `CurrentEndurance` | `int` |
-| `MaxEndurance` | `int` |
-| `X` | `float` |
-| `Y` | `float` |
-| `Z` | `float` |
-| `Heading` | `float` |
-| `TargetID` | `int` |
-| `Sitting` | `bool` |
-| `Combat` | `bool` |
-| `CastingID` | `int` |
-| `Gems` | `tuple` |
-| `Buffs` | `tuple` |
-| `Platinum` | `int` |
-| `Gold` | `int` |
-| `Silver` | `int` |
-| `Copper` | `int` |
-| `Haters` | `tuple` |
-| `Weight` | `int` |
-| `Capacity` | `int` |
-| `RaceBit` | `int` |
-| `ExpPct` | `float` |
-| `AAExpPct` | `float` |
-| `AAPoints` | `int` |
-| `AASplit` | `int` |
-| `RunSpeed` | `float` |
-| `Disciplines` | `tuple` |
-| `GameHour` | `int` |
-| `Air` | `int` |
-| `MaxAir` | `int` |
-| `InWater` | `bool` |
-| `Mounted` | `bool` |
-| `BankMoney` | `int` |
-| `Gender` | `int` |
-| `Resists` | `Resists` |
-| `GearResists` | `Resists` |
+| Field | Type | |
+|---|---|---|
+| `ID` | `int` |  |
+| `Name` | `str` |  |
+| `Level` | `int` |  |
+| `ClassID` | `int` |  |
+| `RaceID` | `int` |  |
+| `CurrentHPs` | `int` |  |
+| `MaxHPs` | `int` |  |
+| `CurrentMana` | `int` |  |
+| `MaxMana` | `int` |  |
+| `CurrentEndurance` | `int` |  |
+| `MaxEndurance` | `int` |  |
+| `X` | `float` |  |
+| `Y` | `float` |  |
+| `Z` | `float` |  |
+| `Heading` | `float` |  |
+| `TargetID` | `int` |  |
+| `Sitting` | `bool` |  |
+| `Combat` | `bool` | auto-attack on |
+| `CastingID` | `int` | 0 if not casting |
+| `Gems` | `tuple` | Gem, by slot |
+| `Buffs` | `tuple` | Buff |
+| `Platinum` | `int` |  |
+| `Gold` | `int` |  |
+| `Silver` | `int` |  |
+| `Copper` | `int` |  |
+| `Haters` | `tuple` | spawn ids of NPCs with you on their hate list |
+| `Weight` | `int` | carried weight |
+| `Capacity` | `int` | carry more than this (your STR) and you're encumbered |
+| `RaceBit` | `int` | your bit in Item.Races |
+| `ExpPct` | `float` | progress through your level, 0-100 (MQ2 Me.PctExp) |
+| `AAExpPct` | `float` | progress to your next AA point, 0-100 (MQ2 Me.PctAAExp) |
+| `AAPoints` | `int` | unspent AA points |
+| `AASplit` | `int` | share of experience going to AA, 0-100 |
+| `RunSpeed` | `float` | how fast a walk goes now, units per second (0: rooted, or an older server) |
+| `Disciplines` | `tuple` | spell ids of the disciplines you know (bot.discipline()) |
+| `GameHour` | `int` | the zone's EQ hour, 1-24 (0: an older server); an EQ hour is 3 real minutes |
+| `Air` | `int` | seconds of air left under water (full whenever you can breathe; at none you drown) |
+| `MaxAir` | `int` | seconds of air at most (Stamina, Lung Capacity) |
+| `InWater` | `bool` | in water (the server's water map at our position: swimming, head above or under) |
+| `Mounted` | `bool` | on a mount (a horse, a drogmor): the server moves us at its speed; it meditates as sitting |
+| `BankMoney` | `int` | the coin in our bank, in copper (bot.bank_coin moves it, beside a banker) |
+| `Gender` | `int` | 0 male, 1 female, 2 neutral |
+| `Resists` | `Resists` | magic, cold, fire, poison, disease now |
+| `GearResists` | `Resists` | the same without our buffs: base, gear, AAs (all zero from an older server) |
 
 | Property | |
 |---|---|
@@ -228,35 +228,35 @@ Instantiate every MQPlugin subclass found in directory/*.py (files starting with
 
 ### Spawn
 
-| Field | Type |
-|---|---|
-| `ID` | `int` |
-| `Name` | `str` |
-| `Type` | `str` |
-| `Level` | `int` |
-| `ClassID` | `int` |
-| `RaceID` | `int` |
-| `X` | `float` |
-| `Y` | `float` |
-| `Z` | `float` |
-| `Heading` | `float` |
-| `PctHPs` | `int` |
-| `OwnerID` | `int` |
-| `Headless` | `bool` |
-| `TargetID` | `int` |
-| `PctMana` | `int` |
-| `Gender` | `int` |
-| `Primary` | `int` |
-| `Secondary` | `int` |
-| `CastingID` | `int` |
-| `Status` | `int` |
-| `AggroRange` | `float` |
-| `AssistRange` | `float` |
-| `Aggro` | `int` |
-| `Buffs` | `tuple` |
-| `BotSkip` | `int` |
-| `BotSkipType` | `int` |
-| `Loot` | `int` |
+| Field | Type | |
+|---|---|---|
+| `ID` | `int` |  |
+| `Name` | `str` |  |
+| `Type` | `str` | "PC", "NPC", "Pet", "Bot", "Corpse" |
+| `Level` | `int` |  |
+| `ClassID` | `int` |  |
+| `RaceID` | `int` |  |
+| `X` | `float` |  |
+| `Y` | `float` |  |
+| `Z` | `float` |  |
+| `Heading` | `float` |  |
+| `PctHPs` | `int` |  |
+| `OwnerID` | `int` |  |
+| `Headless` | `bool` |  |
+| `TargetID` | `int` | who it has targeted; for an NPC in combat, who it's hitting |
+| `PctMana` | `int` | 0 for spawns without mana |
+| `Gender` | `int` | 0 male, 1 female, 2 neutral (the model to draw) |
+| `Primary` | `int` | the model of what it holds in its primary hand (IT&lt;n>), 0 if none |
+| `Secondary` | `int` | the same for its secondary hand |
+| `CastingID` | `int` | the spell it is casting, 0 if none |
+| `Status` | `int` | bits: 1 mezzed, 2 rooted, 4 stunned, 8 feared or fleeing, 16 charmed, 32 in water |
+| `AggroRange` | `float` | an NPC: the radius it notices you in (0: it never aggros) |
+| `AssistRange` | `float` | an NPC: the radius in which it calls others to help |
+| `Aggro` | `int` | an NPC with an aggro range: bits 1 hostile on sight (KOS), 2 may aggro (threatening), 4 aggros even a character it cons grey to |
+| `Buffs` | `tuple` | an NPC that is fighting (or has us on its hate list): the spells on it (Buff), our slows, roots, mezzes and damage over time |
+| `BotSkip` | `int` | one of our own bots: why its AI last didn't cast, in the last 3 s (BOT_SKIPS; 0 nothing refused) |
+| `BotSkipType` | `int` | one of our own bots: the bot spell type it refused (1 regular heal, ...; 65535: not a spell's reason) |
+| `Loot` | `int` | an NPC's corpse: 1 ours to loot, 2 another group's kill (the server refuses it: "you can't loot it right now"); 0 can't tell |
 
 | Property | |
 |---|---|
@@ -284,9 +284,9 @@ Instantiate every MQPlugin subclass found in directory/*.py (files starting with
 
 As MQ2's Group TLO. Member(0) is you; Members counts everyone else.
 
-| Field | Type |
-|---|---|
-| `All` | `tuple[GroupMember, ...]` |
+| Field | Type | |
+|---|---|---|
+| `All` | `tuple[GroupMember, ...]` |  |
 
 | Property | |
 |---|---|
@@ -300,21 +300,21 @@ As MQ2's Group TLO. Member(0) is you; Members counts everyone else.
 
 ### GroupMember
 
-| Field | Type |
-|---|---|
-| `Name` | `str` |
-| `ID` | `int` |
-| `Leader` | `bool` |
-| `Bot` | `bool` |
-| `Buffs` | `tuple` |
+| Field | Type | |
+|---|---|---|
+| `Name` | `str` |  |
+| `ID` | `int` | spawn id, 0 if not in this zone |
+| `Leader` | `bool` |  |
+| `Bot` | `bool` | an EQEmu bot |
+| `Buffs` | `tuple` | Buff, what is on them now (their own are Me.Buffs) |
 
 ### Raid
 
 As MQ2's Raid TLO: everyone in the raid we are in, ourselves too.
 
-| Field | Type |
-|---|---|
-| `All` | `tuple[RaidMember, ...]` |
+| Field | Type | |
+|---|---|---|
+| `All` | `tuple[RaidMember, ...]` |  |
 
 | Property | |
 |---|---|
@@ -331,26 +331,26 @@ As MQ2's Raid TLO: everyone in the raid we are in, ourselves too.
 
 ### RaidMember
 
-| Field | Type |
-|---|---|
-| `Name` | `str` |
-| `ID` | `int` |
-| `Group` | `int` |
-| `GroupLeader` | `bool` |
-| `RaidLeader` | `bool` |
-| `Bot` | `bool` |
-| `Class` | `int` |
-| `Level` | `int` |
+| Field | Type | |
+|---|---|---|
+| `Name` | `str` |  |
+| `ID` | `int` | spawn id, 0 if not in this zone |
+| `Group` | `int` | raid group 0-11; RAID_GROUPLESS (or anything 12 and up) when in no group |
+| `GroupLeader` | `bool` |  |
+| `RaidLeader` | `bool` |  |
+| `Bot` | `bool` | an EQEmu bot |
+| `Class` | `int` |  |
+| `Level` | `int` |  |
 
 ### Zone
 
-| Field | Type |
-|---|---|
-| `ID` | `int` |
-| `InstanceID` | `int` |
-| `ShortName` | `str` |
-| `Name` | `str` |
-| `Exits` | `tuple` |
+| Field | Type | |
+|---|---|---|
+| `ID` | `int` |  |
+| `InstanceID` | `int` |  |
+| `ShortName` | `str` |  |
+| `Name` | `str` | long name, as MQ2's Zone.Name |
+| `Exits` | `tuple` | ZoneExit, one per neighbouring zone |
 
 | Method | |
 |---|---|
@@ -359,60 +359,60 @@ As MQ2's Raid TLO: everyone in the raid we are in, ourselves too.
 
 ### ZoneExit
 
-| Field | Type |
-|---|---|
-| `Zone` | `str` |
-| `ZoneID` | `int` |
-| `X` | `float` |
-| `Y` | `float` |
-| `Z` | `float` |
+| Field | Type | |
+|---|---|---|
+| `Zone` | `str` | short name of the zone it leads to |
+| `ZoneID` | `int` |  |
+| `X` | `float` | where the zone line is; +-999999 means "anywhere along this axis" |
+| `Y` | `float` |  |
+| `Z` | `float` |  |
 
 ## What you carry and cast
 
 ### Item
 
-| Field | Type |
-|---|---|
-| `Slot` | `int` |
-| `ID` | `int` |
-| `Name` | `str` |
-| `Charges` | `int` |
-| `Container` | `bool` |
-| `AC` | `int` |
-| `HP` | `int` |
-| `Mana` | `int` |
-| `Endurance` | `int` |
-| `STR` | `int` |
-| `STA` | `int` |
-| `AGI` | `int` |
-| `DEX` | `int` |
-| `WIS` | `int` |
-| `INT` | `int` |
-| `CHA` | `int` |
-| `Damage` | `int` |
-| `Delay` | `int` |
-| `Slots` | `int` |
-| `ReqLevel` | `int` |
-| `Weight` | `float` |
-| `Price` | `int` |
-| `NoDrop` | `bool` |
-| `Lore` | `bool` |
-| `Magic` | `bool` |
-| `BagSlots` | `int` |
-| `BagSize` | `int` |
-| `ItemType` | `int` |
-| `Usable` | `bool` |
-| `Classes` | `int` |
-| `Races` | `int` |
-| `ScrollSpell` | `int` |
-| `ScrollLevel` | `int` |
-| `BagWR` | `int` |
-| `BagType` | `int` |
-| `AugType` | `int` |
-| `AugRestrict` | `int` |
-| `AugDistiller` | `int` |
-| `AugSockets` | `tuple` |
-| `Augs` | `tuple` |
+| Field | Type | |
+|---|---|---|
+| `Slot` | `int` |  |
+| `ID` | `int` |  |
+| `Name` | `str` |  |
+| `Charges` | `int` |  |
+| `Container` | `bool` |  |
+| `AC` | `int` |  |
+| `HP` | `int` |  |
+| `Mana` | `int` |  |
+| `Endurance` | `int` |  |
+| `STR` | `int` |  |
+| `STA` | `int` |  |
+| `AGI` | `int` |  |
+| `DEX` | `int` |  |
+| `WIS` | `int` |  |
+| `INT` | `int` |  |
+| `CHA` | `int` |  |
+| `Damage` | `int` |  |
+| `Delay` | `int` |  |
+| `Slots` | `int` | bitmask of worn slots it fits |
+| `ReqLevel` | `int` |  |
+| `Weight` | `float` |  |
+| `Price` | `int` | copper: its value, or for a merchant's item what it costs |
+| `NoDrop` | `bool` |  |
+| `Lore` | `bool` |  |
+| `Magic` | `bool` |  |
+| `BagSlots` | `int` |  |
+| `BagSize` | `int` |  |
+| `ItemType` | `int` |  |
+| `Usable` | `bool` | its holder (you, or the bot wearing it) can wear it at its level |
+| `Classes` | `int` | bitmask: bit (class - 1) |
+| `Races` | `int` | bitmask of EQ race bits (see RaceBit on Me / BotGear) |
+| `ScrollSpell` | `int` | a spell scroll: the spell it teaches |
+| `ScrollLevel` | `int` | ... the level your class learns it (0: not your class) |
+| `BagWR` | `int` | containers: weight reduction, percent |
+| `BagType` | `int` | containers: EQ bag type (0-8 storage; 9 and up tradeskill: mixing bowl, forge...) |
+| `AugType` | `int` | an augment: the socket types it fits, a bitmask (bit n-1: socket type n); 0 for anything else |
+| `AugRestrict` | `int` | an augment: what it may go in (0 anything, 1 armour, 2 weapons, 3 one-handed, 4 two-handed ...) |
+| `AugDistiller` | `int` | an augment: the item id of the distiller that removes it whole (0: none needed) |
+| `AugSockets` | `tuple` | an item with sockets: the type of each of the six (0: none there) |
+| `Augs` | `tuple` | ... and the item id in each (0: empty); () when none is in |
 
 | Property | |
 |---|---|
@@ -430,12 +430,12 @@ As MQ2's Raid TLO: everyone in the raid we are in, ourselves too.
 
 ### Buff
 
-| Field | Type |
-|---|---|
-| `ID` | `int` |
-| `Name` | `str` |
-| `Ticks` | `int` |
-| `Slot` | `int` |
+| Field | Type | |
+|---|---|---|
+| `ID` | `int` |  |
+| `Name` | `str` |  |
+| `Ticks` | `int` | 6-second ticks left; -1 permanent |
+| `Slot` | `int` | its slot in the buff window, 0 first (a dispel takes the first it can; a new buff goes in the first free one) |
 
 | Property | |
 |---|---|
@@ -443,33 +443,33 @@ As MQ2's Raid TLO: everyone in the raid we are in, ourselves too.
 
 ### Gem
 
-| Field | Type |
-|---|---|
-| `Slot` | `int` |
-| `ID` | `int` |
-| `Name` | `str` |
-| `Ready` | `bool` |
+| Field | Type | |
+|---|---|---|
+| `Slot` | `int` | 1-based, as /cast 1 and MQ2's Me.Gem[1] |
+| `ID` | `int` |  |
+| `Name` | `str` |  |
+| `Ready` | `bool` | not refreshing, not casting, not memorising |
 
 ### BookSpell
 
-| Field | Type |
-|---|---|
-| `ID` | `int` |
-| `Name` | `str` |
-| `Level` | `int` |
-| `Slot` | `int` |
+| Field | Type | |
+|---|---|---|
+| `ID` | `int` |  |
+| `Name` | `str` |  |
+| `Level` | `int` |  |
+| `Slot` | `int` | its page in the book |
 
 ### Resists
 
 Resists now (base, gear, buffs, AAs), as the inventory window shows them.
 
-| Field | Type |
-|---|---|
-| `Magic` | `int` |
-| `Cold` | `int` |
-| `Fire` | `int` |
-| `Poison` | `int` |
-| `Disease` | `int` |
+| Field | Type | |
+|---|---|---|
+| `Magic` | `int` |  |
+| `Cold` | `int` |  |
+| `Fire` | `int` |  |
+| `Poison` | `int` |  |
+| `Disease` | `int` |  |
 
 | Method | |
 |---|---|
@@ -479,18 +479,18 @@ Resists now (base, gear, buffs, AAs), as the inventory window shows them.
 
 One of your EQEmu bots and what it wears (Item.Slot is the worn slot).
 
-| Field | Type |
-|---|---|
-| `ID` | `int` |
-| `Name` | `str` |
-| `ClassID` | `int` |
-| `RaceID` | `int` |
-| `Level` | `int` |
-| `RaceBit` | `int` |
-| `Equipment` | `tuple` |
-| `Resists` | `Resists` |
-| `Buffs` | `tuple` |
-| `GearResists` | `Resists` |
+| Field | Type | |
+|---|---|---|
+| `ID` | `int` |  |
+| `Name` | `str` |  |
+| `ClassID` | `int` |  |
+| `RaceID` | `int` |  |
+| `Level` | `int` |  |
+| `RaceBit` | `int` |  |
+| `Equipment` | `tuple` |  |
+| `Resists` | `Resists` |  |
+| `Buffs` | `tuple` | Buff, what is on it now, with slots |
+| `GearResists` | `Resists` | without its buffs: base, gear, AAs (all zero from an older server) |
 
 | Method | |
 |---|---|
@@ -502,13 +502,13 @@ One of your EQEmu bots and what it wears (Item.Slot is the worn slot).
 Something one of your bots carries in its pack (Bot.pack_list): its slot there, the item, how many,
 and whether it's a bag (the bags hold the rest).
 
-| Field | Type |
-|---|---|
-| `Slot` | `int` |
-| `ID` | `int` |
-| `Count` | `int` |
-| `Name` | `str` |
-| `Bag` | `bool` |
+| Field | Type | |
+|---|---|---|
+| `Slot` | `int` |  |
+| `ID` | `int` |  |
+| `Count` | `int` |  |
+| `Name` | `str` |  |
+| `Bag` | `bool` |  |
 
 ## Results and events
 
@@ -518,14 +518,14 @@ How a /moveto ended: "ARRIVED", "STOPPED", "STUCK", "NO_PATH", "ZONE_LINE", "LOC
 on the way that it has no key for) or "REFUSED" (the server didn't take the command: Error says
 why, e.g. the rate limit, casting, or not being in a zone yet).
 
-| Field | Type |
-|---|---|
-| `Status` | `str` |
-| `X` | `float` |
-| `Y` | `float` |
-| `Z` | `float` |
-| `Error` | `str` |
-| `Nav` | `tuple[NavNote, ...]` |
+| Field | Type | |
+|---|---|---|
+| `Status` | `str` |  |
+| `X` | `float` |  |
+| `Y` | `float` |  |
+| `Z` | `float` |  |
+| `Error` | `str` |  |
+| `Nav` | `tuple[NavNote, ...]` | what the walk found wrong with the navmesh, if anything |
 
 | Property | |
 |---|---|
@@ -540,38 +540,38 @@ the walk went round: "off_mesh", "straight_walk" (To: where it stepped or walked
 couldn't open: "locked", "door_wont_open".
 Points are (x, y, z).
 
-| Field | Type |
-|---|---|
-| `Kind` | `str` |
-| `At` | `tuple[float, float, float]` |
-| `To` | `tuple[float, float, float]` |
-| `Closest` | `tuple[float, float, float]` |
+| Field | Type | |
+|---|---|---|
+| `Kind` | `str` |  |
+| `At` | `tuple[float, float, float]` |  |
+| `To` | `tuple[float, float, float]` |  |
+| `Closest` | `tuple[float, float, float]` |  |
 
 ### LootResult
 
-| Field | Type |
-|---|---|
-| `CorpseID` | `int` |
-| `ok` | `bool` |
-| `Error` | `str` |
-| `Items` | `tuple` |
-| `Platinum` | `int` |
-| `Gold` | `int` |
-| `Silver` | `int` |
-| `Copper` | `int` |
-| `Left` | `tuple` |
+| Field | Type | |
+|---|---|---|
+| `CorpseID` | `int` |  |
+| `ok` | `bool` |  |
+| `Error` | `str` |  |
+| `Items` | `tuple` | what came off the corpse |
+| `Platinum` | `int` |  |
+| `Gold` | `int` |  |
+| `Silver` | `int` |  |
+| `Copper` | `int` |  |
+| `Left` | `tuple` | what's still on it (no room for it, or it wouldn't come) |
 
 ### Merchant
 
 An open merchant window: what it sells (Item.Slot is the merchant slot, Item.Price the cost).
 A parcel merchant also lists the parcels waiting for you.
 
-| Field | Type |
-|---|---|
-| `NpcID` | `int` |
-| `Items` | `tuple` |
-| `ParcelMerchant` | `bool` |
-| `Parcels` | `tuple` |
+| Field | Type | |
+|---|---|---|
+| `NpcID` | `int` |  |
+| `Items` | `tuple` |  |
+| `ParcelMerchant` | `bool` |  |
+| `Parcels` | `tuple` | Parcel |
 
 | Method | |
 |---|---|
@@ -582,26 +582,26 @@ A parcel merchant also lists the parcels waiting for you.
 A parcel waiting for you at the parcel merchants (any of them). ItemID 99990 is coin
 (Quantity: copper).
 
-| Field | Type |
-|---|---|
-| `Slot` | `int` |
-| `ItemID` | `int` |
-| `Name` | `str` |
-| `Quantity` | `int` |
-| `From` | `str` |
-| `Note` | `str` |
-| `Sent` | `int` |
+| Field | Type | |
+|---|---|---|
+| `Slot` | `int` |  |
+| `ItemID` | `int` |  |
+| `Name` | `str` |  |
+| `Quantity` | `int` |  |
+| `From` | `str` |  |
+| `Note` | `str` |  |
+| `Sent` | `int` | unix time |
 
 ### Consider
 
 A /consider answer. Color is "green", "lightblue", "blue", "white", "yellow", "red" or "grey".
 
-| Field | Type |
-|---|---|
-| `SpawnID` | `int` |
-| `Color` | `str` |
-| `Faction` | `str` |
-| `PctHPs` | `int` |
+| Field | Type | |
+|---|---|---|
+| `SpawnID` | `int` |  |
+| `Color` | `str` |  |
+| `Faction` | `str` |  |
+| `PctHPs` | `int` |  |
 
 | Property | |
 |---|---|
@@ -609,22 +609,22 @@ A /consider answer. Color is "green", "lightblue", "blue", "white", "yellow", "r
 
 ### Death
 
-| Field | Type |
-|---|---|
-| `Killer` | `str` |
-| `CorpseID` | `int` |
-| `SpellID` | `int` |
-| `Damage` | `int` |
+| Field | Type | |
+|---|---|---|
+| `Killer` | `str` |  |
+| `CorpseID` | `int` |  |
+| `SpellID` | `int` |  |
+| `Damage` | `int` |  |
 
 ### SkillUp
 
 A skill (or language: SkillID 100 and up) went up to Value.
 
-| Field | Type |
-|---|---|
-| `SkillID` | `int` |
-| `Name` | `str` |
-| `Value` | `int` |
+| Field | Type | |
+|---|---|---|
+| `SkillID` | `int` |  |
+| `Name` | `str` |  |
+| `Value` | `int` |  |
 
 | Property | |
 |---|---|
@@ -634,30 +634,30 @@ A skill (or language: SkillID 100 and up) went up to Value.
 
 A zone change: "LEAVING" (on the way), "ARRIVED" (in Zone, state is fresh) or "REFUSED".
 
-| Field | Type |
-|---|---|
-| `Status` | `str` |
-| `Zone` | `str` |
-| `ZoneID` | `int` |
-| `Detail` | `str` |
+| Field | Type | |
+|---|---|---|
+| `Status` | `str` |  |
+| `Zone` | `str` | short name |
+| `ZoneID` | `int` |  |
+| `Detail` | `str` |  |
 
 ### Chat
 
-| Field | Type |
-|---|---|
-| `Channel` | `str` |
-| `From` | `str` |
-| `To` | `str` |
-| `Text` | `str` |
-| `Line` | `str` |
+| Field | Type | |
+|---|---|---|
+| `Channel` | `str` | "SAY", "TELL", "GROUP", ... |
+| `From` | `str` |  |
+| `To` | `str` |  |
+| `Text` | `str` |  |
+| `Line` | `str` | as the client prints it |
 
 ### Message
 
-| Field | Type |
-|---|---|
-| `Type` | `int` |
-| `Line` | `str` |
-| `StringID` | `int` |
+| Field | Type | |
+|---|---|---|
+| `Type` | `int` | chat colour / message type |
+| `Line` | `str` |  |
+| `StringID` | `int` |  |
 
 ## Slash commands
 

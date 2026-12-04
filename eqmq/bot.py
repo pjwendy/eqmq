@@ -925,8 +925,9 @@ class Bot:
                    coin: tuple[int, int, int, int] | None = None) -> CommandResult:
         """Hand an item from your inventory (all of a stack by default) to an NPC beside you, as the trade
         window does: its script takes it (a quest's hand-in). Not while it's fighting. A player of your guild
-        that is a headless session in the same zone works too (the server plays both sides of the trade window;
-        a no-drop item is refused). more: further
+        that is a headless session in the same zone works too, one item and no coin (the server plays both sides
+        of the trade window; no-drop items only where the server's World:FVNoDropFlag lets them be traded,
+        attuned ones never). more: further
         (item or slot, quantity) in the same trade, up to seven (a hand-in of several: the script looks at
         the whole trade). coin: (platinum, gold, silver, copper) put in the trade's coin slots with the items, to
         an NPC only (a quest's "a bear skin and 15 gold": scripts compare each coin exactly, so give (0, 15, 0, 0),
@@ -979,7 +980,8 @@ class Bot:
     async def send_parcel(self, npc: Spawn | int, item: Item | int, to: str, note: str = "",
                           quantity: int = 0) -> CommandResult:
         """Send an item from your inventory (all of a stack by default) as a parcel to a character,
-        at a parcel merchant whose window is open. Not no-drop items. The server allows one parcel
+        at a parcel merchant whose window is open. Not attuned items, nor no-drop ones unless the server's
+        World:FVNoDropFlag lets them be traded. The server allows one parcel
         every 30 seconds (Parcel:ParcelDeliveryDelay); a refusal comes as the merchant's tell."""
         cmd = pb.Command()
         cmd.parcel_send.npc_id = npc if isinstance(npc, int) else npc.ID
