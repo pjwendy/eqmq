@@ -78,7 +78,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `event(pattern: str) -> Callable` | MQ2 #event: @bot.event("#1# tells you, '#2#'") is called with the captures. |
 | `async face(spawn: Spawn \| int \| None = None) -> CommandResult` | Turn to face a spawn (None: your target), as /face. Melee needs you facing your target. |
 | `free_book_slot() -> int \| None` |  |
-| `async give(npc: Spawn \| int, item: Item \| int, quantity: int = 0, more: list[tuple[Item \| int, int]] \| None = None) -> CommandResult` | Hand an item from your inventory (all of a stack by default) to an NPC beside you, as the trade window does: its script takes it (a quest's hand-in). Not while it's fighting. A player of your guild that is a headless session in the same zone works too (the server plays both sides of the trade window; a no-drop item is refused). more: further (item or slot, quantity) in the same trade, up to seven (a hand-in of several: the script looks at the whole trade). |
+| `async give(npc: Spawn \| int, item: Item \| int, quantity: int = 0, more: list[tuple[Item \| int, int]] \| None = None, coin: tuple[int, int, int, int] \| None = None) -> CommandResult` | Hand an item from your inventory (all of a stack by default) to an NPC beside you, as the trade window does: its script takes it (a quest's hand-in). Not while it's fighting. A player of your guild that is a headless session in the same zone works too (the server plays both sides of the trade window; a no-drop item is refused). more: further (item or slot, quantity) in the same trade, up to seven (a hand-in of several: the script looks at the whole trade). coin: (platinum, gold, silver, copper) put in the trade's coin slots with the items, to an NPC only (a quest's "a bear skin and 15 gold": scripts compare each coin exactly, so give (0, 15, 0, 0), not (1, 5, 0, 0)). A coin you're short of is made from a bigger one, as the client's change does; not enough coin (coin_payable): nothing is given, an error. Needs a server from 4 Dec 2026 (an older one gives the items without the coin). |
 | `async give_to_bot(bot_name: str, item: Item \| int, slot: int \| None = None, timeout: float = 5) -> CommandResult` | Hand an item from your inventory to one of your bots (^inventorygive), optionally into a worn slot. Whatever it wore there comes back to your cursor. Not while engaged. |
 | `async gm_zone(short_name: str, timeout: float = 90) -> ZoneChange` | Zone with the GM command #zone (needs GM status) and wait until in the new zone. |
 | `async group(text: str) -> CommandResult` |  |
@@ -89,7 +89,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async move_item(from_slot: int, to_slot: int, quantity: int = 0) -> CommandResult` | Move an item, swapping with whatever is there: equip it, or put a bag in a general slot. |
 | `async moveto(x: float, y: float, z: float \| None = None, wait: bool = False, timeout: float = 300, avoid: bool = False) -> CommandResult \| MoveResult` | Walk to a point (in-game x, y, z; /loc prints y first) along the navmesh at run speed. |
 | `off(kind: str, fn: Callable) -> None` | Unregister a handler added with on(). |
-| `on(kind: str) -> Callable` | Register a handler: "chat" gets a Chat, "message" a Message, "line" every line, "move" a MoveResult, "zone" a ZoneChange, "death" a Death (yours), "skill" a SkillUp (also a line, as the client prints it). |
+| `on(kind: str) -> Callable` | Register a handler: "chat" gets a Chat, "message" a Message, "line" every line, "move" a MoveResult, "zone" a ZoneChange, "death" a Death (yours), "skill" a SkillUp (also a line, as the client prints it), "state" each frame's changes (a list of (kind, spawn id): hater_added, hater_removed, spawn_added, spawn_removed, target, zone, bots, inventory). |
 | `async open_merchant(npc: Spawn \| int, timeout: float = 5) -> Merchant \| None` | Open a merchant's window (stand within ~20 units, as the client must). None if it didn't open. |
 | `async pack_give(bot_name: str, item: Item \| int, timeout: float = 4) -> CommandResult` | Put an item from your inventory into one of your bots' packs (^pack: its general slots and the bags in them, carried, not worn): onto a stack of the same, a bag into a free slot, anything else into a bag with room. A bag must be empty. Not while engaged or trading. |
 | `async pack_list(bot_name: str, timeout: float = 4) -> tuple[list[PackItem], int]` | What one of your bots carries in its pack ([PackItem], best read once per town trip), and how many more things it has room for. |
@@ -108,6 +108,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async say(text: str) -> CommandResult` |  |
 | `async scribe(scroll: Item, book_slot: int \| None = None) -> CommandResult` | Scribe a spell scroll from your inventory into the spellbook, as the client: pick it up, write it into a free page. |
 | `async sell(npc: Spawn \| int, item: Item \| int, quantity: int = 0) -> CommandResult` | Sell an item from your inventory (all of a stack by default) to an open merchant. |
+| `async send_money(npc: Spawn \| int, to: str, platinum: int, note: str = ) -> CommandResult` | Send platinum you carry as a parcel to a character, at a parcel merchant whose window is open (the server stages it from your purse, as the client's coin move into the parcel window does). One parcel every 30 seconds, as for items. |
 | `async send_parcel(npc: Spawn \| int, item: Item \| int, to: str, note: str = , quantity: int = 0) -> CommandResult` | Send an item from your inventory (all of a stack by default) as a parcel to a character, at a parcel merchant whose window is open. Not no-drop items. The server allows one parcel every 30 seconds (Parcel:ParcelDeliveryDelay); a refusal comes as the merchant's tell. |
 | `async sit(sit: bool = True) -> CommandResult` |  |
 | `async spawn_bots(names: list[str], group: bool = True, pause: float = 1.5) -> list[Spawn]` | Spawn your EQEmu bots (^botspawn) and, by default, invite them so they follow you. |
@@ -116,10 +117,11 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async stop() -> CommandResult` | Stop walking. |
 | `async stopcast() -> CommandResult` |  |
 | `async surface(timeout: float = 30) -> MoveResult` | Under water: swim straight up to the surface for air (Me.Air: seconds left). The MoveResult when there, or REFUSED with why not (not under water, something solid above). |
-| `async target(spawn: Spawn \| int \| None) -> CommandResult` | Target a spawn (or None to clear). The result means 'asked'; check bot.Target after. |
+| `async target(spawn: Spawn \| int \| None) -> CommandResult` | Target a spawn (or None to clear). The result means 'asked'; check bot.Target after. Targeting yourself (a port, a bind, a corpse summon cast on you) turns auto-attack off first: left on, every round says "Try attacking someone other than yourself". |
 | `async tell(to: str, text: str) -> CommandResult` |  |
 | `async use_item(item: Item \| int) -> CommandResult` | Right-click an item (or a slot): its click effect, a potion or food, or a tome, which teaches you its discipline. |
 | `async wait_closed() -> None` |  |
+| `async wait_for(predicate: Callable[[list], object], timeout: float \| None = None)` | Wait until predicate(changes) is true for a frame (changes: StateMirror.apply's list; the TLOs are the new frame's when it runs), instead of polling: e.g. wait_for(lambda ch: any(k == "hater_added" for k, _ in ch), 5). Returns its value, None on a timeout or a disconnect. The predicate is also tried once now, with no changes. |
 | `wait_zoned(timeout: float = 90) -> "asyncio.Task[ZoneChange]"` | Wait for the next zone change to finish: ARRIVED or REFUSED ("TIMEOUT" if neither). |
 | `walk_time(distance: float, margin: float = 30.0) -> float` | A timeout for walking `distance` units at your run speed: routes wind (half as far again as the straight line), plus `margin` seconds for doors, lifts and the start. With no speed known (rooted, or an older server) it assumes 10 units a second. |
 | `async zone_plan(short_name: str, number: int = 0, timeout: float = 5) -> tuple[float, float] \| None` | The walk zone_to would take to this zone's zone line for a neighbouring zone, without walking: (its length, how much of it is a swim), or None if there's no way there. A walk under way carries on. |
@@ -198,6 +200,8 @@ Instantiate every MQPlugin subclass found in directory/*.py (files starting with
 | `GameHour` | `int` |
 | `Air` | `int` |
 | `MaxAir` | `int` |
+| `InWater` | `bool` |
+| `Mounted` | `bool` |
 | `BankMoney` | `int` |
 | `Gender` | `int` |
 | `Resists` | `Resists` |
@@ -263,6 +267,7 @@ Instantiate every MQPlugin subclass found in directory/*.py (files starting with
 | `Distance` | 2D distance from you, as MQ2's Spawn.Distance. |
 | `Distance3D` |  |
 | `Feared` |  |
+| `InWater` | In water (the server's water map at its position: swimming). |
 | `KOS` | Hostile on sight to you (its faction toward you scowls): it attacks when it notices you, unless it cons grey to you and isn't one that aggros grey. |
 | `Loc` |  |
 | `MayAggro` | Its faction toward you is threatening: a quarter chance each time it looks. |
@@ -681,7 +686,7 @@ A zone change: "LEAVING" (on the way), "ARRIVED" (in Zone, state is fresh) or "R
 | `GENERAL_SLOTS` | `(23, 24, 25, 26, 27, 28, 29, 30, 31, 32)` |
 | `PET_COMMANDS` | `{'health': 0, 'leader': 1, 'attack': 2, 'qattack': 3, 'follow': 4, 'guard': 5...` |
 | `RAID_GROUPLESS` | `4294967295` |
-| `SDK_VERSION` | `'eqmq/0.21'` |
+| `SDK_VERSION` | `'eqmq/0.23'` |
 | `WORLD_CONTAINER` | `1000` |
 | `WORLD_SLOT` | `4000` |
 | `WORN_SLOTS` | `{'charm': 0, 'ear1': 1, 'head': 2, 'face': 3, 'ear2': 4, 'neck': 5, 'shoulder...` |

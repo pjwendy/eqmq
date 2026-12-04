@@ -17,7 +17,7 @@ from .search import SpawnSearch
 from .state import StateMirror
 from .tlo import CON_COLORS, CURSOR_SLOT, FACTIONS, BookSpell, BotGear, Group, Item, Me, Raid, Spawn, Zone, WORLD_CONTAINER, WORLD_SLOT
 
-SDK_VERSION = "eqmq/0.22"
+SDK_VERSION = "eqmq/0.23"
 COMMAND_TIMEOUT = 10.0
 log = logging.getLogger("eqmq")
 
@@ -202,6 +202,28 @@ class CommandResult:
     def __bool__(self) -> bool:
         return self.ok
 
+
+
+def coin_payable(have: tuple[int, int, int, int], want: tuple[int, int, int, int]) -> bool:
+    """Whether carried coin `have` (platinum, gold, silver, copper) pays `want` coin for coin, as the server's give
+    makes it up: each coin from what's carried of it, a coin short of broken from the nearest bigger one first
+    (1 platinum is 10 gold); smaller coins are never put together into a bigger one."""
+    left = [max(0, int(h)) for h in have]
+    want = [max(0, int(w)) for w in want]
+    for j in range(4):
+        short = max(0, want[j] - left[j])
+        for k in range(j - 1, -1, -1):
+            if not short:
+                break
+            ratio = 10 ** (j - k)
+            n = min(left[k] - want[k], -(-short // ratio))
+            if n > 0:
+                left[k] -= n
+                left[j] += n * ratio
+                short = max(0, short - n * ratio)
+        if short:
+            return False
+    return True
 
 
 def _drop(waiting: list, fut) -> None:
@@ -899,13 +921,21 @@ class Bot:
         return await self.command(cmd)
 
     async def give(self, npc: Spawn | int, item: Item | int, quantity: int = 0,
-                   more: list[tuple[Item | int, int]] | None = None) -> CommandResult:
+                   more: list[tuple[Item | int, int]] | None = None,
+                   coin: tuple[int, int, int, int] | None = None) -> CommandResult:
         """Hand an item from your inventory (all of a stack by default) to an NPC beside you, as the trade
         window does: its script takes it (a quest's hand-in). Not while it's fighting. A player of your guild
         that is a headless session in the same zone works too (the server plays both sides of the trade window;
         a no-drop item is refused). more: further
         (item or slot, quantity) in the same trade, up to seven (a hand-in of several: the script looks at
-        the whole trade)."""
+        the whole trade). coin: (platinum, gold, silver, copper) put in the trade's coin slots with the items, to
+        an NPC only (a quest's "a bear skin and 15 gold": scripts compare each coin exactly, so give (0, 15, 0, 0),
+        not (1, 5, 0, 0)). A coin you're short of is made from a bigger one, as the client's change does;
+        not enough coin (coin_payable): nothing is given, an error. Needs a server from 4 Dec 2026 (an older one
+        gives the items without the coin)."""
+        if coin and any(coin):
+            if not coin_payable((self.Me.Platinum, self.Me.Gold, self.Me.Silver, self.Me.Copper), coin):
+                return CommandResult(ok=False, error="not the coin for it")
         slot = item if isinstance(item, int) else item.Slot
         if slot != CURSOR_SLOT:
             # the trade window takes only what's on the cursor (the server kicks a client that moves anything else
@@ -925,6 +955,8 @@ class Bot:
             m = cmd.give.more.add()
             m.slot = it if isinstance(it, int) else it.Slot
             m.quantity = q
+        if coin and any(coin):
+            cmd.give.platinum, cmd.give.gold, cmd.give.silver, cmd.give.copper = (max(0, int(c)) for c in coin)
         return await self.command(cmd)
 
     async def bank_coin(self, copper: int, to_bank: bool = True) -> CommandResult:
