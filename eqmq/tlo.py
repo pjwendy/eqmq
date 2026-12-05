@@ -27,6 +27,12 @@ def _pct(cur: int, mx: int) -> int:
 
 
 # con colours and faction standings, as the client names them
+def spawn_type(s) -> str:
+    """A spawn message's Type as Spawn has it: PC, NPC, Pet (an NPC with an owner), Bot, Corpse."""
+    t = _SPAWN_TYPES.get(s.type, "Unknown")
+    return "Pet" if t == "NPC" and s.owner_id else t
+
+
 CON_COLORS = {2: "green", 4: "blue", 6: "grey", 10: "white", 13: "red", 15: "yellow", 18: "lightblue", 20: "white"}
 FACTIONS = {1: "ally", 2: "warmly", 3: "kindly", 4: "amiable", 5: "indifferent", 6: "apprehensive",
             7: "dubious", 8: "threatening", 9: "scowls"}
@@ -306,9 +312,7 @@ class Spawn:
 
     @staticmethod
     def from_pb(s: pb.Spawn, me_x: float, me_y: float, me_z: float) -> "Spawn":
-        type_name = _SPAWN_TYPES.get(s.type, "Unknown")
-        if type_name == "NPC" and s.owner_id:
-            type_name = "Pet"
+        type_name = spawn_type(s)
         # (built straight into its __dict__: the frozen dataclass's __init__ sets each field through object.__setattr__, and building the
         # spawns of 36 leaders' zones four times a second was a quarter of a runner's CPU, 26 Nov; the same object, field for field)
         t = object.__new__(Spawn)

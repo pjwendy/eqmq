@@ -22,6 +22,7 @@ class SpawnSearch:
     level_max: int | None = None
     headless: bool = False
     name: str = ""
+    owner_id: int | None = None   # (not in the syntax: Bots() and Pet() ask for their own)
 
     @staticmethod
     def parse(text: str) -> "SpawnSearch":
@@ -65,6 +66,8 @@ class SpawnSearch:
         if self.spawn_id is not None and s.ID != self.spawn_id:
             return False
         if self.headless and not s.Headless:
+            return False
+        if self.owner_id is not None and s.OwnerID != self.owner_id:
             return False
         if self.radius is not None and s.Distance > self.radius:
             return False

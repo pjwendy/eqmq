@@ -398,7 +398,7 @@ class Bot:
     def Bots(self) -> list[Spawn]:
         """Your spawned EQEmu bots in this zone, nearest first."""
         me = self._state.me
-        return [s for s in self.Spawns("bot") if me and s.OwnerID == me.spawn_id]
+        return self._owned("bot", me.spawn_id) if me else []
 
     def Haters(self) -> list[Spawn]:
         """NPCs that have you on their hate list, nearest first."""
@@ -441,10 +441,19 @@ class Bot:
         kept = self._state.searched()
         found = kept.get(search)
         if found is None:
-            q = SpawnSearch.parse(search)
-            me = self._state.me
-            mz = me.z if me else 0.0
-            found = kept[search] = sorted((s for s in self._state.all_spawns() if q.matches(s, mz)), key=lambda s: s.Distance)
+            found = kept[search] = self._state.search(SpawnSearch.parse(search))
+        return list(found)
+
+    def _owned(self, kind: str, owner: int) -> list[Spawn]:
+        """Spawns(kind) owned by `owner`, nearest first: only those built (5 Dec: Bots() built every bot of the zone each frame, a raid
+        zone's ninety, to keep five)."""
+        kept = self._state.searched()
+        key = (kind, owner)
+        found = kept.get(key)
+        if found is None:
+            q = SpawnSearch.parse(kind)
+            q.owner_id = owner
+            found = kept[key] = self._state.search(q)
         return list(found)
 
     def Spawn(self, search: str = "") -> Spawn | None:
@@ -803,7 +812,8 @@ class Bot:
     def Pet(self) -> Spawn | None:
         """Your pet, if you have one here."""
         me = self.Me
-        return next((s for s in self.Spawns("pet") if me and s.OwnerID == me.ID), None)
+        found = self._owned("pet", me.ID) if me else []
+        return found[0] if found else None
 
     async def discipline(self, spell_id: int) -> CommandResult:
         """Use a discipline you know (Me.Disciplines), as the combat abilities window: on your target,

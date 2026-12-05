@@ -5,7 +5,9 @@ Scripts only ever see the frozen TLO objects it hands out.
 from __future__ import annotations
 
 from .proto import headless_pb2 as pb
-from .tlo import BookSpell, BotGear, Item, Me, Spawn, Zone
+import math
+
+from .tlo import BookSpell, BotGear, Item, Me, Spawn, Zone, spawn_type
 
 
 class StateMirror:
@@ -26,6 +28,9 @@ class StateMirror:
         self._me: tuple[int, Me | None] = (-1, None)
         self.searches: tuple[int, dict] = (-1, {})            # Bot.Spawns(search)'s answers as of _ver
         self._frame_kept: tuple[int, dict] = (-1, {})         # per_frame(): Group, Raid, Zone as of _ver
+        # (the spawns by Type, kept as frames come: a one-type search, Bots()' "bot", looks at those only, 5 Dec)
+        self._kind: dict[int, str] = {}                        # spawn id: its Type
+        self._by_kind: dict[str, dict[int, None]] = {}         # Type: its spawns' ids
 
     @property
     def ready(self) -> bool:
@@ -48,6 +53,9 @@ class StateMirror:
             self.zone = pb.ZoneInfo()
             self.zone.CopyFrom(snap.zone)
             self.spawns = {s.id: s for s in snap.spawns}
+            self._kind, self._by_kind = {}, {}
+            for s in snap.spawns:
+                self._index(s)
             self._set_book(snap.book)
             self._set_inventory(snap.inventory)
             self.bot_gear = [BotGear.from_pb(b) for b in snap.bots.bots]
@@ -60,7 +68,9 @@ class StateMirror:
                 if s.id not in self.spawns:
                     changes.append(("spawn_added", s.id))
                 self.spawns[s.id] = s
+                self._index(s)
             for spawn_id in delta.spawns_removed:
+                self._unindex(spawn_id)
                 if self.spawns.pop(spawn_id, None) is not None:
                     changes.append(("spawn_removed", spawn_id))
             if delta.HasField("book"):
@@ -77,6 +87,20 @@ class StateMirror:
             if self.me.target_id != target_before:
                 changes.append(("target", self.me.target_id))
         return changes
+
+    def _index(self, s: pb.Spawn) -> None:
+        k = spawn_type(s)
+        was = self._kind.get(s.id)
+        if was != k:
+            if was is not None:
+                self._by_kind[was].pop(s.id, None)
+            self._kind[s.id] = k
+            self._by_kind.setdefault(k, {})[s.id] = None
+
+    def _unindex(self, spawn_id: int) -> None:
+        was = self._kind.pop(spawn_id, None)
+        if was is not None:
+            self._by_kind[was].pop(spawn_id, None)
 
     def _set_book(self, book: pb.SpellBook) -> None:
         self.book = [BookSpell(s.spell_id, s.name, s.level, s.slot) for s in book.spells]
@@ -145,3 +169,54 @@ class StateMirror:
             self._built = {i: b for i, b in self._built.items() if self.spawns.get(i) is b[0]}
         self._all = (self._ver, out)
         return list(out)
+
+    def search(self, q) -> list[Spawn]:
+        """The spawns a SpawnSearch matches, nearest first. The search's tests are made on the messages, and only the spawns that pass are
+        built (5 Dec: Bots(), a "bot" search, built every spawn of the zone each frame to keep five; a fifth of a runner's CPU)."""
+        me = self.me
+        if me is None:
+            return []
+        if not (q.types or q.spawn_id is not None or q.headless or q.radius is not None or q.zradius is not None
+                or q.level_min is not None or q.name or q.owner_id is not None):
+            return sorted(self.all_spawns(), key=lambda s: s.Distance)
+        mx, my, mz = me.x, me.y, me.z
+        types, sid, r, zr, name = q.types, q.spawn_id, q.radius, q.zradius, q.name
+        lmin, lmax = q.level_min, q.level_max
+        if sid is not None:
+            s = self.spawns.get(sid)
+            cands = [(sid, s)] if s is not None else []
+        elif len(types) == 1:
+            spawns = self.spawns
+            cands = [(i, spawns[i]) for i in self._by_kind.get(next(iter(types)), ()) if i in spawns]
+        else:
+            cands = self.spawns.items()
+        built, hit = self._built, []
+        hypot = math.hypot
+        for i, s in cands:
+            if not i or not s.id:
+                continue
+            # (tested on the Spawn built from this message before, whatever place it was built for: a protobuf field costs as much to read
+            # as the copy saved; only the matches are moved to where we are now)
+            b = built.get(i)
+            if b is None or b[0] is not s:
+                t = Spawn.from_pb(s, mx, my, mz)
+                built[i] = b = (s, t)
+            t = b[1]
+            if types and t.Type not in types:
+                continue
+            if q.headless and not t.Headless:
+                continue
+            if q.owner_id is not None and t.OwnerID != q.owner_id:
+                continue
+            d = hypot(t.X - mx, t.Y - my)
+            if r is not None and d > r:
+                continue
+            if zr is not None and abs(t.Z - mz) > zr:
+                continue
+            if lmin is not None and not (lmin <= t.Level <= lmax):
+                continue
+            if name and name not in t.Name.lower():
+                continue
+            hit.append((d, s))
+        hit.sort(key=lambda h: h[0])
+        return [self._tlo(s, mx, my, mz) for _, s in hit]
