@@ -727,6 +727,17 @@ class Bot:
         cmd.stop.SetInParent()
         return await self.command(cmd)
 
+    async def drive(self, forward: float = 0.0, strafe: float = 0.0, turn: float = 0.0, walk: bool = False) -> CommandResult:
+        """Move as the client does from its keyboard: forward, strafe (right positive) and turn (right positive) each -1..1, backing up at half
+        speed; walk instead of run. It holds about 1.5 s: send it on every change of the keys and about twice a second while one is down. All
+        zero stops. The character keeps to the floor and stops at walls and zone lines; a moveto or stop ends it."""
+        cmd = pb.Command()
+        cmd.drive.forward = float(forward)
+        cmd.drive.strafe = float(strafe)
+        cmd.drive.turn = float(turn)
+        cmd.drive.walk = bool(walk)
+        return await self.command(cmd)
+
     async def invite(self, who: Spawn | str | None = None) -> CommandResult:
         """Invite a player or one of your bots to your group (None: your target), as /invite."""
         cmd = pb.Command()

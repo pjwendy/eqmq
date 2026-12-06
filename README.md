@@ -110,6 +110,7 @@ mob died shows up in state and events, as it would on a player's screen.
 | `route_path(x, y, z)` | The points of that walk in order (at most about 120), without walking; `None` if there's no way there. |
 | `zone_plan(short_name)` | The walk `zone_to` would take to the zone line, without walking: its length and how much of it is a swim. |
 | `surface()` | Under water: swim straight up for air (`Me.Air` says how long you have). |
+| `drive(forward, strafe, turn, walk=False)` | Move as the client does from its keyboard: each of `forward`, `strafe` (right positive) and `turn` (right positive) from -1 to 1, backing up at half speed. It holds about 1.5 s, so send it on every change of the keys and about twice a second while one is down; all zero stops. You keep to the floor and stop at walls and zone lines; `moveto` or `stop` ends it. |
 | `stop()` | Stop walking. `moveto` stands a sitting character up first, and waits for the stand-up, so the walk isn't refused. |
 | `zone_to(short_name)` | Walk to the zone line for a neighbouring zone and through it. Returns a `ZoneChange` once you're there. |
 | `gm_zone(short_name)` | `#zone` there (needs GM status). |
