@@ -606,6 +606,22 @@ class Bot:
             change = await self.wait_zoned(max(1.0, deadline - loop.time()))
         return change
 
+    async def open_door(self, door_id: int) -> CommandResult:
+        """Click a door (by its door id) only if it's shut, as a key holder keeping it open for others does: a click on an open door
+        shuts it. Stand within its reach; a keyed door wants its key in the bags or on the keyring (the server checks)."""
+        cmd = pb.Command()
+        cmd.click_door.door_id = door_id
+        cmd.click_door.open_only = True
+        return await self.command(cmd)
+
+    async def pick_up(self, item_id: int) -> CommandResult:
+        """Pick up a ground spawn (an item lying on the floor: the ground_spawns table, a key in a wing, a tradeskill part) of this item,
+        the nearest up, as a click on it: stand within 25 of it first; refused with where the nearest one is otherwise. It comes to the
+        cursor, as for a player: put it away after (move_item to a free slot)."""
+        cmd = pb.Command()
+        cmd.click_object.item_id = item_id
+        return await self.command(cmd)
+
     async def click_object(self, object_id: int) -> CommandResult:
         """Open a world container (a forge, oven, kiln, brew barrel, loom...) by its id in the zone's object table, as a click on
         it does: stand beside it first (the server checks). Put what you combine into its slots (WORLD_SLOT + 0...: move_item),
