@@ -195,9 +195,31 @@ class SkillUp:
 
 
 @dataclass(frozen=True)
+class SpawnSeen:
+    """One NPC a SpawnQuery found alive in its zone right now."""
+    spawn_id: int
+    npc_type_id: int
+    name: str
+    x: float
+    y: float
+    z: float
+    hp_pct: int
+    engaged: bool
+
+
+@dataclass(frozen=True)
+class SpawnQueryResult:
+    """Bot.spawn_query's answer: whether the zone (instance 0) is up, and the matching NPCs alive in it."""
+    zone_id: int
+    zone_up: bool
+    npcs: tuple = ()
+
+
+@dataclass(frozen=True)
 class CommandResult:
     ok: bool
     error: str = ""
+    spawns: SpawnQueryResult | None = None   # a spawn_query's answer
 
     def __bool__(self) -> bool:
         return self.ok
@@ -339,7 +361,12 @@ class Bot:
                 elif kind == "result":
                     fut = self._pending.pop(frame.result.id, None)
                     if fut and not fut.done():
-                        fut.set_result(CommandResult(frame.result.ok, frame.result.error))
+                        sq = None
+                        if frame.result.HasField("spawns"):
+                            sp = frame.result.spawns
+                            sq = SpawnQueryResult(sp.zone_id, sp.zone_up, tuple(
+                                SpawnSeen(n.spawn_id, n.npc_type_id, n.name, n.x, n.y, n.z, n.hp_pct, n.engaged) for n in sp.npcs))
+                        fut.set_result(CommandResult(frame.result.ok, frame.result.error, sq))
                 elif kind == "event":
                     await self._dispatch_event(frame.event)
                 else:
@@ -664,6 +691,17 @@ class Bot:
         cmd = pb.Command()
         cmd.aa_exp.percent = max(0, min(100, int(percent)))
         return await self.command(cmd)
+
+    async def spawn_query(self, zone_id: int, names: list[str] | tuple[str, ...]) -> SpawnQueryResult | None:
+        """Which NPCs of these names are alive in zone `zone_id` (instance 0) right now, any zone, not only this character's: the
+        server's own answer, where a respawn timer in the database says only "may be up". Names as npc_types has them or their clean
+        names ("Cazic_Thule", "cazic thule"); case, '#', '_' and the spawn number are ignored. A zone that isn't up answers zone_up
+        False. None when the server didn't answer (a server without the query: its SpawnQueryCommand is from 8 Dec 2026)."""
+        cmd = pb.Command()
+        cmd.spawn_query.zone_id = int(zone_id)
+        cmd.spawn_query.names.extend(str(n) for n in names)
+        res = await self.command(cmd)
+        return res.spawns if res and res.spawns is not None else None
 
     async def buy_aa(self, rank_id: int) -> CommandResult:
         """Spend AA points on one rank of an alternate advancement ability, as the client's AA window does (rank_id is aa_ranks.id, the

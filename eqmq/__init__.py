@@ -4,7 +4,7 @@
     print(bot.Me.Name, bot.Me.PctHPs, bot.Zone.ShortName)
     print(bot.Spawn("npc radius 50"))
 """
-from .bot import (ABILITIES, PET_COMMANDS, SDK_VERSION, Bot, CommandResult, Consider, Death, LootResult, Merchant, MoveResult, NavNote, PackItem, Parcel, Refused, SkillUp,
+from .bot import (ABILITIES, PET_COMMANDS, SDK_VERSION, Bot, CommandResult, Consider, Death, LootResult, Merchant, MoveResult, NavNote, PackItem, Parcel, Refused, SkillUp, SpawnQueryResult, SpawnSeen,
                   ZoneChange, coin_payable, connect)
 from .events import Chat, Message
 from .network import INetworkClient, ProtobufNetworkClient
@@ -15,7 +15,7 @@ from .tlo import (BAG_SLOTS_BEGIN, BANK_BAGS_BEGIN, BANK_SLOTS, CURSOR_SLOT, WOR
                   GroupMember, Item, Me, Raid, RaidMember, RAID_GROUPLESS, Resists, Spawn, Zone, ZoneExit, BotGear, BOT_SKIPS)
 
 __all__ = [
-    "ABILITIES", "PET_COMMANDS", "Bot", "Refused", "CommandResult", "MoveResult", "NavNote", "ZoneChange", "coin_payable", "Consider", "LootResult", "Death", "SkillUp",
+    "ABILITIES", "PET_COMMANDS", "Bot", "Refused", "CommandResult", "MoveResult", "NavNote", "ZoneChange", "coin_payable", "Consider", "LootResult", "Death", "SkillUp", "SpawnQueryResult", "SpawnSeen",
     "Gem", "Buff", "BookSpell", "Item", "ZoneExit", "Merchant", "Parcel", "PackItem", "BotGear",
     "WORN_SLOTS", "GENERAL_SLOTS", "CURSOR_SLOT", "WORLD_CONTAINER", "WORLD_SLOT", "BAG_SLOTS_BEGIN", "BANK_SLOTS", "BANK_BAGS_BEGIN", "connect", "INetworkClient", "ProtobufNetworkClient",
     "Me", "Spawn", "Zone", "Group", "GroupMember", "Raid", "RaidMember", "RAID_GROUPLESS", "BOT_SKIPS", "Resists", "Chat", "Message", "SDK_VERSION", "MQPlugin", "load_plugins",
