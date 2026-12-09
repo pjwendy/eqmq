@@ -63,7 +63,10 @@ class StateMirror:
             delta = frame.delta
             if self.me is None:
                 return  # deltas before a snapshot can't be applied
-            self.me.CopyFrom(delta.me)
+            # (the delta's own message, not a copy into the old one: CopyFrom into a long-lived upb message allocates in its arena, which
+            # never frees until the message itself goes, so every delta's me (its buffs, group, raid) stayed until the next zone change:
+            # the runners grew 0.5-1 GB an hour, eq1's cell C killed by the kernel at 4.6 GB, 9 Dec. Each frame is a fresh message.)
+            self.me = delta.me
             for s in delta.spawns_changed:
                 if s.id not in self.spawns:
                     changes.append(("spawn_added", s.id))
