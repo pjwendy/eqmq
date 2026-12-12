@@ -17,7 +17,7 @@ from .search import SpawnSearch
 from .state import StateMirror
 from .tlo import CON_COLORS, CURSOR_SLOT, FACTIONS, BookSpell, BotGear, Group, Item, Me, Raid, Spawn, Zone, WORLD_CONTAINER, WORLD_SLOT
 
-SDK_VERSION = "eqmq/0.23"
+SDK_VERSION = "eqmq/0.24"
 COMMAND_TIMEOUT = 10.0
 DESTROY_SEEN_TRIES = 8   # destroy(): looks at the cursor this many times, 0.25 s apart, for the item picked up before destroying it
 log = logging.getLogger("eqmq")
@@ -26,7 +26,7 @@ log = logging.getLogger("eqmq")
 ABILITIES = {"backstab": 8, "bash": 10, "slam": 10, "dragon punch": 21, "tail rake": 21, "eagle strike": 23,
              "feign death": 25, "flying kick": 26, "hide": 29, "kick": 30, "round kick": 38, "sneak": 42,
              "tiger claw": 52, "intimidation": 71, "taunt": 73, "frenzy": 74, "forage": 27,
-             "throwing": 51, "archery": 7}
+             "throwing": 51, "archery": 7, "pick pockets": 48, "pickpocket": 48}
 
 # pet commands (EQEmu's PetCommand numbers), for pet() and /pet
 PET_COMMANDS = {"health": 0, "leader": 1, "attack": 2, "qattack": 3, "follow": 4, "guard": 5, "sit": 6,
@@ -196,6 +196,26 @@ class SkillUp:
 
 
 @dataclass(frozen=True)
+class PickPocket:
+    """What a pick pockets came to (Bot.pickpocket): Result "item" (Item is its name, put in your first free bag slot by the server),
+    "platinum", "gold", "silver" or "copper" (Coin of them, in your purse), or "nothing" (failed, or nothing to take; Error says why
+    when the server said, or no answer came). Caught: the victim noticed ("Stop thief!") and has you on its hate list."""
+    SpawnID: int
+    Result: str
+    Coin: int = 0
+    Item: str = ""
+    Skill: int = 0
+    Caught: bool = False
+    Error: str = ""
+
+    def __bool__(self) -> bool:
+        return self.Result != "nothing"
+
+
+PICKPOCKET_RESULTS = {0: "nothing", 1: "platinum", 2: "gold", 3: "silver", 4: "copper", 5: "item"}
+
+
+@dataclass(frozen=True)
 class SpawnSeen:
     """One NPC a SpawnQuery found alive in its zone right now."""
     spawn_id: int
@@ -274,6 +294,7 @@ class Bot:
         self._frame_waiters: list[tuple[Callable, asyncio.Future]] = []
         self._consider_waiters: dict[int, list[asyncio.Future]] = {}
         self._loot_waiters: dict[int, list[asyncio.Future]] = {}
+        self._pick_waiters: dict[int, list[asyncio.Future]] = {}
         self._merchant_waiters: dict[int, list[asyncio.Future]] = {}
         self._move_waiters: list[asyncio.Future] = []
         # a walk started while another is under way: the server stops the old one, and its STOPPED comes as the next move event, which isn't
@@ -863,6 +884,59 @@ class Bot:
             return CommandResult(False, f"unknown ability {which!r}; one of {', '.join(sorted(ABILITIES))}")
         cmd = pb.Command()
         cmd.ability.skill_id = skill
+        return await self.command(cmd)
+
+    async def pickpocket(self, spawn: Spawn | int | None = None, timeout: float = 5) -> PickPocket:
+        """Pick pockets, as the client's Pick Pockets button: an NPC (default: your target; one given is targeted first) within 20
+        units, not a pet or a player, a humanoid, monster, giant or lycanthrope no more than 5 levels above you. The server rolls it:
+        an item it carries that isn't magic, no-drop, worn or one you can't hold (lore) goes to your first free bag slot, or some of
+        its coin to your purse, or nothing; 1 time in 20 it notices ("Stop thief!") and attacks you (Caught). Once every 8 seconds
+        ("Ability recovery time not yet met." before that: Error). Needs the Pick Pockets skill (rogues; train it once at your
+        guildmaster with train_skill); each try can raise it."""
+        spawn_id = (self.Me.TargetID if spawn is None else spawn if isinstance(spawn, int) else spawn.ID)
+        if not spawn_id:
+            return PickPocket(0, "nothing", Error="no target")
+        if self.Me.TargetID != spawn_id:
+            res = await self.target(spawn_id)
+            if not res:
+                return PickPocket(spawn_id, "nothing", Error=res.error or "couldn't target it")
+            loop = asyncio.get_running_loop()
+            end = loop.time() + 2.0
+            while self.Me.TargetID != spawn_id and loop.time() < end:
+                await asyncio.sleep(0.1)
+        fut = asyncio.get_running_loop().create_future()
+        self._pick_waiters.setdefault(spawn_id, []).append(fut)
+        said: list[str] = []
+
+        def watch(line: str) -> None:
+            if line.startswith(("Ability recovery time not yet met", "Attempt to pickpocket out of range", "You are too inexperienced",
+                                "You cannot steal from pets", "Stealing from clients", "This target's pockets are empty")):
+                said.append(line.rstrip("."))
+        self._handlers["line"].append(watch)
+        try:
+            cmd = pb.Command()
+            cmd.ability.skill_id = ABILITIES["pick pockets"]
+            res = await self.command(cmd)
+            if not res:
+                return PickPocket(spawn_id, "nothing", Error=res.error)
+            try:
+                return await asyncio.wait_for(fut, timeout)
+            except asyncio.TimeoutError:
+                return PickPocket(spawn_id, "nothing", Error=said[0] if said else "no answer")
+        finally:
+            _drop(self._pick_waiters.get(spawn_id, []), fut)
+            if watch in self._handlers["line"]:
+                self._handlers["line"].remove(watch)
+
+    async def train_skill(self, trainer: Spawn | int, skill: int, times: int = 1) -> CommandResult:
+        """Train a skill at your class's guildmaster (stand within reach of it), as the training window: `skill` is EQ's skill number
+        (48 Pick Pockets, 42 Sneak, 29 Hide...), trained `times` times (at most 50), a practice point and some coin each; a skill you
+        have never had starts at its first value. The server checks the trainer, your class, your points and the cap; the new value
+        comes as a SkillUp event ("skill" handlers)."""
+        cmd = pb.Command()
+        cmd.train_skill.npc_id = trainer if isinstance(trainer, int) else trainer.ID
+        cmd.train_skill.skill_id = int(skill)
+        cmd.train_skill.times = max(1, int(times))
         return await self.command(cmd)
 
     async def pet(self, command: str | int) -> CommandResult:
@@ -1676,6 +1750,13 @@ class Bot:
             res = LootResult(lt.corpse_id, lt.ok, lt.error, tuple(lt.items), lt.platinum, lt.gold, lt.silver, lt.copper,
                              tuple(lt.left))
             for fut in self._loot_waiters.pop(lt.corpse_id, []):
+                if not fut.done():
+                    fut.set_result(res)
+            return
+        if kind == "pickpocket":
+            pp = event.pickpocket
+            res = PickPocket(pp.spawn_id, PICKPOCKET_RESULTS.get(pp.result, "nothing"), pp.coin, pp.item, pp.skill, pp.caught)
+            for fut in self._pick_waiters.pop(pp.spawn_id, []):
                 if not fut.done():
                     fut.set_result(res)
             return

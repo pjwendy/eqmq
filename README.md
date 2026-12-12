@@ -134,6 +134,8 @@ mob died shows up in state and events, as it would on a player's screen.
 | `pack_give(bot, item)`, `pack_list(bot)`, `pack_take(bot, slot)` | A bot's pack (`^pack`): what it carries in its general slots and bags, as `PackItem`s; put an item in, take one back to your cursor. |
 | `bank_put(bot, pack_slot)`, `bank_take(bot, bank_slot)`, `bank_list(bot)` | A bot's own bank (`^bank`, 24 slots and their bags), beside a banker: from its pack into the bank and back. |
 | `ability(name)` | A combat ability: kick, bash, backstab, taunt, frenzy, the monk strikes; sneak, hide, feign death (`ABILITIES`). |
+| `pickpocket(spawn=None)` | Pick pockets, as the client's button: an NPC within 20 units (your target, or the one given), no more than 5 levels above you. A `PickPocket`: `Result` `"item"` (`Item`, put in your first free bag slot), a coin (`"platinum"` ... `"copper"`, `Coin` of it, in your purse) or `"nothing"` (`Error` says why when the server did: too soon, out of range, empty pockets); `Caught` when it noticed ("Stop thief!") and attacks you, 1 time in 20. Once every 8 s. Only items that aren't magic, no-drop or worn can be taken. Needs the Pick Pockets skill (`train_skill`). |
+| `train_skill(trainer, skill, times=1)` | Train a skill at your class's guildmaster beside you, as the training window (EQ's skill number: 48 Pick Pockets, 42 Sneak, 29 Hide); a practice point and some coin each time; a skill never had starts at its first value. The new value comes as a `SkillUp`. |
 | `discipline(spell_id)` | A discipline you know (`Me.Disciplines`). |
 | `pet(command)`, `Pet()` | Command your pet (`"attack"`, `"back off"`, `"follow"`, `"taunt on"`, ... `PET_COMMANDS`); your pet. |
 | `use_item(item)` | Right-click an item: a click effect, a potion, a tome. |

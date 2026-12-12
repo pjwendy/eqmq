@@ -5,7 +5,7 @@ Generated from the code by `tools/gen_reference.py`; don't edit by hand. The REA
 - The session: [connect](#connect), [Bot](#bot), [CommandResult](#commandresult), [Refused](#refused), [MQPlugin](#mqplugin), [load_plugins](#load_plugins)
 - Top-level objects (TLOs): [Me](#me), [Spawn](#spawn), [Group](#group), [GroupMember](#groupmember), [Raid](#raid), [RaidMember](#raidmember), [Zone](#zone), [ZoneExit](#zoneexit)
 - What you carry and cast: [Item](#item), [Buff](#buff), [Gem](#gem), [BookSpell](#bookspell), [Resists](#resists), [BotGear](#botgear), [PackItem](#packitem)
-- Results and events: [MoveResult](#moveresult), [NavNote](#navnote), [LootResult](#lootresult), [Merchant](#merchant), [Parcel](#parcel), [Consider](#consider), [Death](#death), [SkillUp](#skillup), [ZoneChange](#zonechange), [Chat](#chat), [Message](#message)
+- Results and events: [MoveResult](#moveresult), [NavNote](#navnote), [LootResult](#lootresult), [Merchant](#merchant), [Parcel](#parcel), [Consider](#consider), [Death](#death), [SkillUp](#skillup), [PickPocket](#pickpocket), [ZoneChange](#zonechange), [Chat](#chat), [Message](#message)
 - [Slash commands](#slash-commands)
 - [Constants](#constants)
 
@@ -70,10 +70,11 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async combine(container_slot: int = 1000) -> CommandResult` | The Combine button: make what the recipe says from what's in a container (WORLD_CONTAINER: the world object opened with click_object; or an inventory bag's slot, for a portable one). The server rolls the skill: the product, or the loss of some components, land in the inventory and the messages in chat (recent_messages). |
 | `async command(cmd: pb.Command) -> CommandResult` | Send a raw Command and wait for the server's CommandResult. |
 | `async consider(spawn: Spawn \| int \| None = None, timeout: float = 5) -> Consider \| None` | /consider a spawn (default: your target). None if no answer came. |
-| `async destroy(item: Item \| int) -> CommandResult` | Destroy an item (all of a stack), as the client's Destroy button: pick it up (whatever was on the cursor goes where it was) and destroy what's on the cursor, only once the cursor is seen to hold the item picked up (a refused swap, a bag on the cursor that may not go into a bag's slot, isn't told to the move: the bag was destroyed instead). |
+| `async destroy(item: Item \| int) -> CommandResult` | Destroy an item (all of a stack), as the client's Destroy button: pick it up (whatever was on the cursor goes where it was) and destroy what's on the cursor. |
 | `async disband() -> CommandResult` | As /disband: removes your target from the group if you lead it, else leaves. |
 | `async discipline(spell_id: int) -> CommandResult` | Use a discipline you know (Me.Disciplines), as the combat abilities window: on your target, or yourself. The server applies its reuse timer. |
 | `async drag_corpse(corpse: Spawn \| int) -> CommandResult` | /corpse drag: a corpse (yours, or one you're consented to) follows you as you move, within the server's drag distance (Character:DragCorpseDistance). |
+| `async drive(forward: float = 0.0, strafe: float = 0.0, turn: float = 0.0, walk: bool = False) -> CommandResult` | Move as the client does from its keyboard: forward, strafe (right positive) and turn (right positive) each -1..1, backing up at half speed; walk instead of run. It holds about 1.5 s: send it on every change of the keys and about twice a second while one is down. All zero stops. The character keeps to the floor and stops at walls and zone lines; a moveto or stop ends it. |
 | `async drop_corpse(corpse: Spawn \| int \| None = None) -> CommandResult` | /corpse drop: stop dragging a corpse (None: every corpse you drag). |
 | `event(pattern: str) -> Callable` | MQ2 #event: @bot.event("#1# tells you, '#2#'") is called with the captures. |
 | `async face(spawn: Spawn \| int \| None = None) -> CommandResult` | Turn to face a spawn (None: your target), as /face. Melee needs you facing your target. |
@@ -90,11 +91,14 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async moveto(x: float, y: float, z: float \| None = None, wait: bool = False, timeout: float = 300, avoid: bool = False) -> CommandResult \| MoveResult` | Walk to a point (in-game x, y, z; /loc prints y first) along the navmesh at run speed. |
 | `off(kind: str, fn: Callable) -> None` | Unregister a handler added with on(). |
 | `on(kind: str) -> Callable` | Register a handler: "chat" gets a Chat, "message" a Message, "line" every line, "move" a MoveResult, "zone" a ZoneChange, "death" a Death (yours), "skill" a SkillUp (also a line, as the client prints it), "state" each frame's changes (a list of (kind, spawn id): hater_added, hater_removed, spawn_added, spawn_removed, target, zone, bots, inventory). |
+| `async open_door(door_id: int) -> CommandResult` | Click a door (by its door id) only if it's shut, as a key holder keeping it open for others does: a click on an open door shuts it. Stand within its reach; a keyed door wants its key in the bags or on the keyring (the server checks). |
 | `async open_merchant(npc: Spawn \| int, timeout: float = 5) -> Merchant \| None` | Open a merchant's window (stand within ~20 units, as the client must). None if it didn't open. |
 | `async pack_give(bot_name: str, item: Item \| int, timeout: float = 4) -> CommandResult` | Put an item from your inventory into one of your bots' packs (^pack: its general slots and the bags in them, carried, not worn): onto a stack of the same, a bag into a free slot, anything else into a bag with room. A bag must be empty. Not while engaged or trading. |
 | `async pack_list(bot_name: str, timeout: float = 4) -> tuple[list[PackItem], int]` | What one of your bots carries in its pack ([PackItem], best read once per town trip), and how many more things it has room for. |
 | `async pack_take(bot_name: str, slot: int, timeout: float = 4) -> CommandResult` | Take back what's in a pack slot (PackItem.Slot) of one of your bots: it comes to your cursor (put it away with move_item). A bag only when it's empty; not a lore item you already have. |
 | `async pet(command: str \| int) -> CommandResult` | Command your pet, as /pet: "attack" (your target), "back off", "follow", "guard", "taunt on", "hold", "sit", ... (PET_COMMANDS), or EQEmu's pet command number. |
+| `async pick_up(item_id: int) -> CommandResult` | Pick up a ground spawn (an item lying on the floor: the ground_spawns table, a key in a wing, a tradeskill part) of this item, the nearest up, as a click on it: stand within 25 of it first; refused with where the nearest one is otherwise. It comes to the cursor, as for a player: put it away after (move_item to a free slot). |
+| `async pickpocket(spawn: Spawn \| int \| None = None, timeout: float = 5) -> PickPocket` | Pick pockets, as the client's Pick Pockets button: an NPC (default: your target; one given is targeted first) within 20 units, not a pet or a player, a humanoid, monster, giant or lycanthrope no more than 5 levels above you. The server rolls it: an item it carries that isn't magic, no-drop, worn or one you can't hold (lore) goes to your first free bag slot, or some of its coin to your purse, or nothing; 1 time in 20 it notices ("Stop thief!") and attacks you (Caught). Once every 8 seconds ("Ability recovery time not yet met." before that: Error). Needs the Pick Pockets skill (rogues; train it once at your guildmaster with train_skill); each try can raise it. |
 | `async raid_invite(who: Spawn \| str \| None = None) -> CommandResult` | Invite into your raid (making one with you and your group if you have none), as the raid window's invite: a player who is ungrouped or leads a group (the group comes too), or a bot of yours (ungrouped or leading a bot group). A headless character accepts a guildmate's invite by itself. None: your target. |
 | `async raid_move(who: Spawn \| str, group: int \| None) -> CommandResult` | Put a raid member in raid group 0-11, or in no group (None), as dragging a name in the raid window (the raid leader's right). |
 | `async raid_remove(who: Spawn \| str \| None = None) -> CommandResult` | Take a member out of the raid (the raid leader's right); None: leave the raid yourself. |
@@ -112,6 +116,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async send_parcel(npc: Spawn \| int, item: Item \| int, to: str, note: str = , quantity: int = 0) -> CommandResult` | Send an item from your inventory (all of a stack by default) as a parcel to a character, at a parcel merchant whose window is open. Not attuned items, nor no-drop ones unless the server's World:FVNoDropFlag lets them be traded. The server allows one parcel every 30 seconds (Parcel:ParcelDeliveryDelay); a refusal comes as the merchant's tell. |
 | `async sit(sit: bool = True) -> CommandResult` |  |
 | `async spawn_bots(names: list[str], group: bool = True, pause: float = 1.5) -> list[Spawn]` | Spawn your EQEmu bots (^botspawn) and, by default, invite them so they follow you. |
+| `async spawn_query(zone_id: int, names: list[str] \| tuple[str, ...]) -> SpawnQueryResult \| None` | Which NPCs of these names are alive in zone `zone_id` (instance 0) right now, any zone, not only this character's: the server's own answer, where a respawn timer in the database says only "may be up". Names as npc_types has them or their clean names ("Cazic_Thule", "cazic thule"); case, '#', '_' and the spawn number are ignored. A zone that isn't up answers zone_up False. None when the server didn't answer (a server without the query: its SpawnQueryCommand is from 8 Dec 2026). |
 | `async stand() -> CommandResult` |  |
 | `async start(timeout: float = 60) -> None` | Connect, authenticate and wait for the first snapshot. |
 | `async stop() -> CommandResult` | Stop walking. |
@@ -119,6 +124,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async surface(timeout: float = 30) -> MoveResult` | Under water: swim straight up to the surface for air (Me.Air: seconds left). The MoveResult when there, or REFUSED with why not (not under water, something solid above). |
 | `async target(spawn: Spawn \| int \| None) -> CommandResult` | Target a spawn (or None to clear). The result means 'asked'; check bot.Target after. Targeting yourself (a port, a bind, a corpse summon cast on you) turns auto-attack off first: left on, every round says "Try attacking someone other than yourself". |
 | `async tell(to: str, text: str) -> CommandResult` |  |
+| `async train_skill(trainer: Spawn \| int, skill: int, times: int = 1) -> CommandResult` | Train a skill at your class's guildmaster (stand within reach of it), as the training window: `skill` is EQ's skill number (48 Pick Pockets, 42 Sneak, 29 Hide...), trained `times` times (at most 50), a practice point and some coin each; a skill you have never had starts at its first value. The server checks the trainer, your class, your points and the cap; the new value comes as a SkillUp event ("skill" handlers). |
 | `async use_item(item: Item \| int) -> CommandResult` | Right-click an item (or a slot): its click effect, a potion or food, or a tome, which teaches you its discipline. |
 | `async wait_closed() -> None` |  |
 | `async wait_for(predicate: Callable[[list], object], timeout: float \| None = None)` | Wait until predicate(changes) is true for a frame (changes: StateMirror.apply's list; the TLOs are the new frame's when it runs), instead of polling: e.g. wait_for(lambda ch: any(k == "hater_added" for k, _ in ch), 5). Returns its value, None on a timeout or a disconnect. The predicate is also tried once now, with no changes. |
@@ -133,6 +139,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 |---|---|---|
 | `ok` | `bool` |  |
 | `error` | `str` |  |
+| `spawns` | `SpawnQueryResult \| None` | a spawn_query's answer |
 
 ### Refused
 
@@ -630,6 +637,22 @@ A skill (or language: SkillID 100 and up) went up to Value.
 |---|---|
 | `Line` | What the client prints for it. |
 
+### PickPocket
+
+What a pick pockets came to (Bot.pickpocket): Result "item" (Item is its name, put in your first free bag slot by the server),
+"platinum", "gold", "silver" or "copper" (Coin of them, in your purse), or "nothing" (failed, or nothing to take; Error says why
+when the server said, or no answer came). Caught: the victim noticed ("Stop thief!") and has you on its hate list.
+
+| Field | Type | |
+|---|---|---|
+| `SpawnID` | `int` |  |
+| `Result` | `str` |  |
+| `Coin` | `int` |  |
+| `Item` | `str` |  |
+| `Skill` | `int` |  |
+| `Caught` | `bool` |  |
+| `Error` | `str` |  |
+
 ### ZoneChange
 
 A zone change: "LEAVING" (on the way), "ARRIVED" (in Zone, state is fresh) or "REFUSED".
@@ -659,6 +682,33 @@ A zone change: "LEAVING" (on the way), "ARRIVED" (in Zone, state is fresh) or "R
 | `Line` | `str` |  |
 | `StringID` | `int` |  |
 
+## Other classes
+
+### SpawnQueryResult
+
+Bot.spawn_query's answer: whether the zone (instance 0) is up, and the matching NPCs alive in it.
+
+| Field | Type | |
+|---|---|---|
+| `zone_id` | `int` |  |
+| `zone_up` | `bool` |  |
+| `npcs` | `tuple` |  |
+
+### SpawnSeen
+
+One NPC a SpawnQuery found alive in its zone right now.
+
+| Field | Type | |
+|---|---|---|
+| `spawn_id` | `int` |  |
+| `npc_type_id` | `int` |  |
+| `name` | `str` |  |
+| `x` | `float` |  |
+| `y` | `float` |  |
+| `z` | `float` |  |
+| `hp_pct` | `int` |  |
+| `engaged` | `bool` |  |
+
 ## Slash commands
 
 `await bot.DoCommand(line)` runs these, MacroQuest-style; a plugin adds its own with `bot.register_command(name, handler)`. GM commands are said: `/say #zone qeynos` (if the account's status allows them). EQEmu bot commands go through `/bot`: `/bot follow` is said as `^follow`.
@@ -686,7 +736,7 @@ A zone change: "LEAVING" (on the way), "ARRIVED" (in Zone, state is fresh) or "R
 | `GENERAL_SLOTS` | `(23, 24, 25, 26, 27, 28, 29, 30, 31, 32)` |
 | `PET_COMMANDS` | `{'health': 0, 'leader': 1, 'attack': 2, 'qattack': 3, 'follow': 4, 'guard': 5...` |
 | `RAID_GROUPLESS` | `4294967295` |
-| `SDK_VERSION` | `'eqmq/0.23'` |
+| `SDK_VERSION` | `'eqmq/0.24'` |
 | `WORLD_CONTAINER` | `1000` |
 | `WORLD_SLOT` | `4000` |
 | `WORN_SLOTS` | `{'charm': 0, 'ear1': 1, 'head': 2, 'face': 3, 'ear2': 4, 'neck': 5, 'shoulder...` |

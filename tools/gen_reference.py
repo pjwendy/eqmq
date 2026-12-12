@@ -25,7 +25,7 @@ GROUPS = [
     ("Top-level objects (TLOs)", ["Me", "Spawn", "Group", "GroupMember", "Raid", "RaidMember", "Zone", "ZoneExit"]),
     ("What you carry and cast", ["Item", "Buff", "Gem", "BookSpell", "Resists", "BotGear", "PackItem"]),
     ("Results and events", ["MoveResult", "NavNote", "LootResult", "Merchant", "Parcel", "Consider", "Death",
-                            "SkillUp", "ZoneChange", "Chat", "Message"]),
+                            "SkillUp", "PickPocket", "ZoneChange", "Chat", "Message"]),
 ]
 
 
