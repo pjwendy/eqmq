@@ -19,6 +19,7 @@ from .tlo import CON_COLORS, CURSOR_SLOT, FACTIONS, BookSpell, BotGear, Group, I
 
 SDK_VERSION = "eqmq/0.23"
 COMMAND_TIMEOUT = 10.0
+DESTROY_SEEN_TRIES = 8   # destroy(): looks at the cursor this many times, 0.25 s apart, for the item picked up before destroying it
 log = logging.getLogger("eqmq")
 
 # combat abilities (EQ skill numbers), for ability() and /doability
@@ -1087,13 +1088,28 @@ class Bot:
 
     async def destroy(self, item: Item | int) -> CommandResult:
         """Destroy an item (all of a stack), as the client's Destroy button: pick it up (whatever was
-        on the cursor goes where it was) and destroy what's on the cursor."""
+        on the cursor goes where it was) and destroy what's on the cursor.
+
+        Only once the cursor is seen to hold that item: the pick-up is a swap, and the server refuses a swap that would put the
+        cursor's bag into a bag's slot ("A container holding items can't go inside another container") with no word to the move,
+        so what was destroyed then was the bag on the cursor and everything in it (eq1 11 Dec: Garreth's and Wizzlenob's corpse
+        Backpacks with their Tan Chain Bridles, 91,000 pp each, destroyed in place of a Froglok Tad Tongue and a Netted Mask)."""
         slot = item if isinstance(item, int) else item.Slot
         if slot != CURSOR_SLOT:
+            want = next((i.ID for i in self._state.inventory if i.Slot == slot), None) if isinstance(item, int) else item.ID
             moved = await self.move_item(slot, CURSOR_SLOT)
             if not moved:
                 return moved
             await asyncio.sleep(0.5)
+            on_cursor = None
+            for _ in range(DESTROY_SEEN_TRIES):
+                on_cursor = next((i for i in self._state.inventory if i.Slot == CURSOR_SLOT), None)
+                if on_cursor is not None and (want is None or on_cursor.ID == want):
+                    break
+                await asyncio.sleep(0.25)
+            else:
+                return CommandResult(False, f"not destroyed: the cursor holds {on_cursor.Name if on_cursor else 'nothing'}, "
+                                            f"not what was picked up from slot {slot}")
         return await self.move_item(CURSOR_SLOT, -1)
 
     async def move_item(self, from_slot: int, to_slot: int, quantity: int = 0) -> CommandResult:
