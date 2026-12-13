@@ -15,11 +15,13 @@ from .plugin import MQPlugin, load_plugins
 from .proto import headless_pb2 as pb
 from .search import SpawnSearch
 from .state import StateMirror
-from .tlo import CON_COLORS, CURSOR_SLOT, FACTIONS, BookSpell, BotGear, Group, Item, Me, Raid, Spawn, Zone, WORLD_CONTAINER, WORLD_SLOT
+from .tlo import (BAG_SLOTS_BEGIN, BANK_BAGS_BEGIN, BANK_SLOTS, CON_COLORS, CURSOR_SLOT, FACTIONS, GENERAL_SLOTS, BookSpell, BotGear,
+                  Group, Item, Me, Raid, Spawn, Zone, WORLD_CONTAINER, WORLD_SLOT)
 
 SDK_VERSION = "eqmq/0.24"
 COMMAND_TIMEOUT = 10.0
 DESTROY_SEEN_TRIES = 8   # destroy(): looks at the cursor this many times, 0.25 s apart, for the item picked up before destroying it
+CURSOR_BAG_BEGIN = 6010  # what a bag on the cursor holds: 6010 + index (the server's EQ::invbag::CURSOR_BAG_BEGIN)
 log = logging.getLogger("eqmq")
 
 # combat abilities (EQ skill numbers), for ability() and /doability
@@ -1120,7 +1122,11 @@ class Bot:
         return await self.command(cmd)
 
     async def sell(self, npc: Spawn | int, item: Item | int, quantity: int = 0) -> CommandResult:
-        """Sell an item from your inventory (all of a stack by default) to an open merchant."""
+        """Sell an item from your inventory (all of a stack by default) to an open merchant. Never a bag with things in it: the
+        server sells it with them, paying for the bag alone (Client::Handle_OP_ShopPlayerSell has no check; the client's own window does)."""
+        held = self.bag_holds(item if isinstance(item, int) else item.Slot)
+        if held:
+            return CommandResult(False, f"not sold: the bag holds {len(held)} things ({held[0].Name}, ...)")
         cmd = pb.Command()
         cmd.sell.npc_id = npc if isinstance(npc, int) else npc.ID
         cmd.sell.slot = item if isinstance(item, int) else item.Slot
@@ -1171,6 +1177,12 @@ class Bot:
         slot = item if isinstance(item, int) else item.Slot
         if slot != CURSOR_SLOT:
             want = next((i.ID for i in self._state.inventory if i.Slot == slot), None) if isinstance(item, int) else item.ID
+            if want is None:
+                # (nothing known in that slot: "whatever the cursor then holds" is no target to destroy; it could be a bag and all in it)
+                return CommandResult(False, f"not destroyed: nothing known in slot {slot}")
+            held = self.bag_holds(slot)
+            if held:
+                return CommandResult(False, f"not destroyed: the bag in slot {slot} holds {len(held)} things ({held[0].Name}, ...)")
             moved = await self.move_item(slot, CURSOR_SLOT)
             if not moved:
                 return moved
@@ -1178,13 +1190,35 @@ class Bot:
             on_cursor = None
             for _ in range(DESTROY_SEEN_TRIES):
                 on_cursor = next((i for i in self._state.inventory if i.Slot == CURSOR_SLOT), None)
-                if on_cursor is not None and (want is None or on_cursor.ID == want):
+                if on_cursor is not None and on_cursor.ID == want:
                     break
                 await asyncio.sleep(0.25)
             else:
                 return CommandResult(False, f"not destroyed: the cursor holds {on_cursor.Name if on_cursor else 'nothing'}, "
                                             f"not what was picked up from slot {slot}")
+        held = self.bag_holds(CURSOR_SLOT)
+        if held:
+            return CommandResult(False, f"not destroyed: the bag on the cursor holds {len(held)} things ({held[0].Name}, ...)")
         return await self.move_item(CURSOR_SLOT, -1)
+
+    def bag_holds(self, slot: int) -> list[Item]:
+        """What the bag in `slot` (a general slot, the cursor or a bank slot) holds, as our inventory shows it: [] for an empty bag or no bag.
+        A bag is never destroyed or sold with things in it (destroy, sell): the server takes them with it and says nothing of them (its
+        Item Destroy and Merchant Sell logs name only the bag). Every Tan Chain Bridle the guild lost and bought again for 91,000 pp
+        went that way, inside a Wrist Pouch, a Backpack, a Large Box, a corpse summon's coffin or a jeweller's kit (eq1-eq3, 8-12 Dec)."""
+        inv = self._state.inventory
+        bag = next((i for i in inv if i.Slot == slot), None)
+        if bag is None or not getattr(bag, "Container", False):
+            return []
+        if slot == CURSOR_SLOT:
+            start = CURSOR_BAG_BEGIN
+        elif slot in GENERAL_SLOTS:
+            start = BAG_SLOTS_BEGIN + (slot - GENERAL_SLOTS[0]) * 200
+        elif slot in BANK_SLOTS:
+            start = BANK_BAGS_BEGIN + (slot - BANK_SLOTS[0]) * 200
+        else:
+            return []
+        return [i for i in inv if start <= i.Slot < start + 200]
 
     async def move_item(self, from_slot: int, to_slot: int, quantity: int = 0) -> CommandResult:
         """Move an item, swapping with whatever is there: equip it, or put a bag in a general slot."""
