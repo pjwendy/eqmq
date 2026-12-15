@@ -237,6 +237,7 @@ class Spawn:
     BotSkip: int = 0          # one of our own bots: why its AI last didn't cast, in the last 3 s (BOT_SKIPS; 0 nothing refused)
     BotSkipType: int = 0      # one of our own bots: the bot spell type it refused (1 regular heal, ...; 65535: not a spell's reason)
     Loot: int = 0             # an NPC's corpse: 1 ours to loot, 2 another group's kill (the server refuses it: "you can't loot it right now"); 0 can't tell
+    PlayerCorpse: bool = False  # a corpse that was a player's (Type "Corpse" for both: a player's or an NPC's)
     _me_x: float = 0.0
     _me_y: float = 0.0
     _me_z: float = 0.0
@@ -319,7 +320,7 @@ class Spawn:
         t.__dict__.update(
             ID=s.id, Name=s.name, Type=type_name, Level=s.level, ClassID=s.class_id,
             RaceID=s.race_id, X=s.x, Y=s.y, Z=s.z, Heading=s.heading, PctHPs=s.hp_pct,
-            OwnerID=s.owner_id, Headless=s.headless, TargetID=s.target_id, PctMana=s.mana_pct, Gender=s.gender, Primary=s.primary, Secondary=s.secondary, CastingID=s.casting_spell_id, Status=s.status, AggroRange=s.aggro_range, AssistRange=s.assist_range, Aggro=s.aggro, Buffs=tuple(Buff(b.spell_id, b.name, b.ticks, b.slot) for b in s.buffs) if s.buffs else (), BotSkip=getattr(s, 'bot_skip', 0), BotSkipType=getattr(s, 'bot_skip_spell_type', 0), Loot=getattr(s, 'loot', 0), _me_x=me_x, _me_y=me_y, _me_z=me_z,
+            OwnerID=s.owner_id, Headless=s.headless, TargetID=s.target_id, PctMana=s.mana_pct, Gender=s.gender, Primary=s.primary, Secondary=s.secondary, CastingID=s.casting_spell_id, Status=s.status, AggroRange=s.aggro_range, AssistRange=s.assist_range, Aggro=s.aggro, Buffs=tuple(Buff(b.spell_id, b.name, b.ticks, b.slot) for b in s.buffs) if s.buffs else (), BotSkip=getattr(s, 'bot_skip', 0), BotSkipType=getattr(s, 'bot_skip_spell_type', 0), Loot=getattr(s, 'loot', 0), PlayerCorpse=s.type == pb.SPAWN_TYPE_PLAYER_CORPSE, _me_x=me_x, _me_y=me_y, _me_z=me_z,
         )
         return t
 

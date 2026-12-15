@@ -87,7 +87,7 @@ hitting), `OwnerID` (pets), `Headless` (another headless character), `Gender` (0
 materials held in the hands, to draw a model with), `CastingID` (the spell it is casting, 0 if none: `Casting`), `Status` (bits: 1 mezzed, 2 rooted,
 4 stunned, 8 feared or fleeing, 16 charmed, 32 in water: `Mezzed`, `Rooted`, `Stunned`, `Feared`, `Charmed`, `InWater`), `Distance` (from you) and, for an NPC, `AggroRange` (the radius it notices you in, 0 if it never aggros), `Buffs` (an NPC that is fighting, or has you on its hate list: the spells on it), `AssistRange` (the radius in which it calls others) and `Aggro` (bits: 1 hostile on sight, 2 may aggro, 4 aggros even a character it cons grey to), by the server's own aggro rules: `KOS`, `MayAggro`, `AggrosGrey` and `WillAggro(my_level, invisible)` read them.
 An NPC's corpse has `Loot` (1 yours to loot, 2 another group's kill, which the server won't let you loot yet, 0 can't
-tell). One of your own bots has `BotSkip`, why its AI last didn't cast in the past 3 seconds (`BOT_SKIPS`: out of range,
+tell); `PlayerCorpse` says a corpse was a player's (`Type` is "Corpse" for both). One of your own bots has `BotSkip`, why its AI last didn't cast in the past 3 seconds (`BOT_SKIPS`: out of range,
 no mana, no line of sight, ...), and `BotSkipType`, the bot spell type it refused.
 
 **Spawn searches** use a subset of MQ2's syntax: `pc`, `npc`, `pet`, `bot`, `corpse`, `headless`,
@@ -110,7 +110,8 @@ mob died shows up in state and events, as it would on a player's screen.
 | `route_path(x, y, z)` | The points of that walk in order (at most about 120), without walking; `None` if there's no way there. |
 | `zone_plan(short_name)` | The walk `zone_to` would take to the zone line, without walking: its length and how much of it is a swim. |
 | `surface()` | Under water: swim straight up for air (`Me.Air` says how long you have). |
-| `drive(forward, strafe, turn, walk=False)` | Move as the client does from its keyboard: each of `forward`, `strafe` (right positive) and `turn` (right positive) from -1 to 1, backing up at half speed. It holds about 1.5 s, so send it on every change of the keys and about twice a second while one is down; all zero stops. You keep to the floor and stop at walls and zone lines; `moveto` or `stop` ends it. |
+| `drive(forward, strafe, turn, walk=False, up=0, jump=False, heading=None)` | Move as the client does from its keyboard: each of `forward`, `strafe` (right positive) and `turn` (right positive) from -1 to 1, backing up at half speed. It holds about 1.5 s, so send it on every change of the keys and about twice a second while one is down; all zero stops. You keep to the floor, step up a stair at most (no climbing walls), fall off ledges under gravity, and walking into a zone line zones you, as the client's does. `up` swims up or down in water, or rises and sinks while levitating or flying; `jump` jumps once from the floor, the client's height; `heading` (0-512) turns you at once (a mouse look). `moveto` or `stop` ends it. (`up`, `jump` and `heading` need a server from 15 Dec 2026.) |
+| `hail(spawn=None)` | Hail a spawn (your target by default), as the client's Hail key: target it, then say "Hail, <name>". `/hail` does the same; a bare `/attack` toggles auto-attack and `/jump` jumps. |
 | `stop()` | Stop walking. `moveto` stands a sitting character up first, and waits for the stand-up, so the walk isn't refused. |
 | `zone_to(short_name)` | Walk to the zone line for a neighbouring zone and through it. Returns a `ZoneChange` once you're there. |
 | `gm_zone(short_name)` | `#zone` there (needs GM status). |

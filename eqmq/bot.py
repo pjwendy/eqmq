@@ -805,16 +805,42 @@ class Bot:
         cmd.stop.SetInParent()
         return await self.command(cmd)
 
-    async def drive(self, forward: float = 0.0, strafe: float = 0.0, turn: float = 0.0, walk: bool = False) -> CommandResult:
+    async def drive(self, forward: float = 0.0, strafe: float = 0.0, turn: float = 0.0, walk: bool = False, up: float = 0.0,
+                    jump: bool = False, heading: float | None = None) -> CommandResult:
         """Move as the client does from its keyboard: forward, strafe (right positive) and turn (right positive) each -1..1, backing up at half
         speed; walk instead of run. It holds about 1.5 s: send it on every change of the keys and about twice a second while one is down. All
-        zero stops. The character keeps to the floor and stops at walls and zone lines; a moveto or stop ends it."""
+        zero stops. The character keeps to the floor and stops at walls (a stair's step up at most: no climbing), falls off ledges under
+        gravity, and walking into a zone line zones it, as the client's. up -1..1: swim up or down in water, rise or sink while levitating or
+        flying (nothing on the ground). jump: one jump of the client's height from the floor (its endurance taken). heading (0-512): turn to it
+        at once, as the client's mouse look. A moveto or stop ends it. (up, jump and heading need a server from 15 Dec 2026.)"""
         cmd = pb.Command()
         cmd.drive.forward = float(forward)
         cmd.drive.strafe = float(strafe)
         cmd.drive.turn = float(turn)
         cmd.drive.walk = bool(walk)
+        cmd.drive.up = float(up)
+        cmd.drive.jump = bool(jump)
+        if heading is not None:
+            cmd.drive.set_heading = True
+            cmd.drive.heading = float(heading) % 512.0
         return await self.command(cmd)
+
+    async def hail(self, spawn: Spawn | int | None = None) -> CommandResult:
+        """Hail a spawn (None: your target), as the client's Hail key: target it, then say "Hail, <its name>" (a quest NPC answers)."""
+        if spawn is not None:
+            sp = self.Spawn(f"id {spawn}") if isinstance(spawn, int) else spawn
+            if sp is None:
+                return CommandResult(False, f"no spawn with id {spawn}")
+            r = await self.target(sp)
+            if not r:
+                return r
+            await asyncio.sleep(0.3)  # (the target round trip: the NPC hears a hail only from one targeting it)
+            spawn = sp
+        else:
+            spawn = self.Target
+        if spawn is None:
+            return CommandResult(False, "no target to hail")
+        return await self.say(f"Hail, {spawn.CleanName}")
 
     async def invite(self, who: Spawn | str | None = None) -> CommandResult:
         """Invite a player or one of your bots to your group (None: your target), as /invite."""
@@ -1559,9 +1585,17 @@ class Bot:
             spawn = self.Spawn(rest)  # "id 123", "npc", a name, ... (MQ2 search syntax)
             return await self.target(spawn) if spawn else CommandResult(False, f"no spawn matches '{rest}'")
         if word == "/attack":
-            if rest.lower() not in ("on", "off"):
-                return CommandResult(False, "usage: /attack on|off")
-            return await self.attack(rest.lower() == "on")
+            if rest.lower() not in ("on", "off", ""):
+                return CommandResult(False, "usage: /attack [on|off]")
+            me = self.Me
+            return await self.attack(rest.lower() == "on" if rest else not (me is not None and me.Combat))  # (bare: a toggle, as the client's)
+        if word == "/hail":
+            spawn = self.Spawn(rest) if rest else None
+            if rest and spawn is None:
+                return CommandResult(False, f"no spawn matches '{rest}'")
+            return await self.hail(spawn)
+        if word == "/jump":
+            return await self.drive(jump=True)
         if word == "/sit":
             return await self.sit(rest.lower() != "off")
         if word == "/stand":
