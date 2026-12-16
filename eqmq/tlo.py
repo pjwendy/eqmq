@@ -34,8 +34,12 @@ def spawn_type(s) -> str:
 
 
 CON_COLORS = {2: "green", 4: "blue", 6: "grey", 10: "white", 13: "red", 15: "yellow", 18: "lightblue", 20: "white"}
-FACTIONS = {1: "ally", 2: "warmly", 3: "kindly", 4: "amiable", 5: "indifferent", 6: "apprehensive",
-            7: "dubious", 8: "threatening", 9: "scowls"}
+# (the consider packet's faction as the client numbers it, not the server's FACTION_VALUE: the server swaps the four below indifferent
+# before sending (zone/client_packet.cpp Handle_OP_Consider: apprehensive goes out as 9, dubious as 8, threatening as 7, scowls as 6). Read
+# as the server's numbers until 16 Dec 2026, every apprehensive NPC was "scowls": Dugroz, apprehensive (-90, -30) to eq1's leaders, refused
+# every Key to Charasis hand-in, and Drusella Sathir's raid waited; truly KOS named were "apprehensive" and never pulled)
+FACTIONS = {1: "ally", 2: "warmly", 3: "kindly", 4: "amiable", 5: "indifferent", 6: "scowls",
+            7: "threatening", 8: "dubious", 9: "apprehensive"}
 
 
 @dataclass(frozen=True)
