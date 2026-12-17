@@ -51,6 +51,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `TLO(name: str) -> Any` |  |
 | `async aa_exp(percent: int) -> CommandResult` | The share of experience going to AA, as the client's AA window slider (0 off, 100: no more levels; Me.AASplit says what it is). |
 | `async ability(which: str \| int) -> CommandResult` | Use a combat ability as the client's ability buttons do, by name or EQ skill number: kick, bash (slam), backstab, taunt, frenzy, intimidation and the monk strikes act on your target; throwing and archery are the range button (what's in the range slot, at your target); sneak, hide and feign death on you. The server checks the skill and its reuse timer (it says "Ability recovery time not yet met." if you're early). As /doability. |
+| `async activate_aa(aa_id: int = 0, rank_id: int = 0, target: Spawn \| int \| None = None) -> AaResult` | Use an activated (click) alternate advancement ability the character owns, as the client's AA hotkey does: by its aa_ability id (the rank owned is used) or a rank id of it, on `target` (None: the current target, or yourself without one). An AaResult: ok, or `reason` why not ("not owned", "recast" with `ready_in` seconds, "target", "passive", "can't use", "charges", "casting", "refused": the cast didn't start, its chat says why; "unsupported" on a server without the command). Mass Group Buff (aa 35) makes the next group spell reach everyone within its area, at twice the mana. |
 | `async attack(on: bool = True) -> CommandResult` |  |
 | `async augment(item_slot: int, socket: int, action: int = 0, distiller_slot: int = -1) -> CommandResult` | The client's augment window. The augment to put in is on the cursor already (move_item to slot 33). item_slot is the item to be augmented, worn or carried (a bank slot isn't allowed); socket 0-5. action: 0 insert the cursor's augment, 1 remove the augment in the socket whole (it comes to the cursor; Item.AugDistiller says which distiller must be in distiller_slot, 0: none needed), 2 swap (insert the cursor's, the old one comes to the cursor; the distiller as for remove), 3 destroy the augment in the socket. The server checks the socket's type against the augment's AugType and the worn slots, and says why it won't in chat (recent_messages); the item's new Augs arrive in the next inventory. |
 | `bag_holds(slot: int) -> list[Item]` | What the bag in `slot` (a general slot, the cursor or a bank slot) holds, as our inventory shows it: [] for an empty bag or no bag. A bag is never destroyed or sold with things in it (destroy, sell): the server takes them with it and says nothing of them (its Item Destroy and Merchant Sell logs name only the bag). Every Tan Chain Bridle the guild lost and bought again for 91,000 pp went that way, inside a Wrist Pouch, a Backpack, a Large Box, a corpse summon's coffin or a jeweller's kit (eq1-eq3, 8-12 Dec). |
@@ -688,6 +689,24 @@ A zone change: "LEAVING" (on the way), "ARRIVED" (in Zone, state is fresh) or "R
 
 ## Other classes
 
+### AaResult
+
+Bot.activate_aa's answer. ok, or why not: `reason` is one of AA_REASONS ("not owned", "recast", "target", ...), "unsupported" (a
+server without the command: AltActivateCommand is from 17 Dec 2026), or "" for another failure (not connected, no answer);
+`ready_in` is the seconds until the ability is ready again on a "recast" refusal.
+
+| Field | Type | |
+|---|---|---|
+| `ok` | `bool` |  |
+| `error` | `str` |  |
+| `spawns` | `SpawnQueryResult \| None` |  |
+| `reason` | `str` |  |
+| `ready_in` | `float` |  |
+
+| Method | |
+|---|---|
+| `of(res: CommandResult) -> "AaResult"` |  |
+
 ### GroundSpawnSeen
 
 Where the nearest ground spawn of an item that's up lies in your zone (Bot.locate_ground_spawn). picked: it was within reach,
@@ -737,6 +756,7 @@ One NPC a SpawnQuery found alive in its zone right now.
 
 | Name | Value |
 |---|---|
+| `AA_REASONS` | `('no such ability', 'not owned', 'passive', "can't use", 'charges', 'recast',...` |
 | `ABILITIES` | `{'backstab': 8, 'bash': 10, 'slam': 10, 'dragon punch': 21, 'tail rake': 21, ...` |
 | `BAG_SLOTS_BEGIN` | `4010` |
 | `BANK_BAGS_BEGIN` | `6210` |

@@ -277,6 +277,34 @@ class CommandResult:
 
 
 
+# Why an AA activation was refused: the server's reason word (AltActivateCommand), "unsupported" from a server without the command
+AA_REASONS = ("no such ability", "not owned", "passive", "can't use", "charges", "recast", "casting", "target", "refused")
+
+
+@dataclass(frozen=True)
+class AaResult(CommandResult):
+    """Bot.activate_aa's answer. ok, or why not: `reason` is one of AA_REASONS ("not owned", "recast", "target", ...), "unsupported" (a
+    server without the command: AltActivateCommand is from 17 Dec 2026), or "" for another failure (not connected, no answer);
+    `ready_in` is the seconds until the ability is ready again on a "recast" refusal."""
+    reason: str = ""
+    ready_in: float = 0.0
+
+    @staticmethod
+    def of(res: CommandResult) -> "AaResult":
+        if res:
+            return AaResult(True)
+        err = res.error or ""
+        reason = next((r for r in AA_REASONS if err.startswith(r + ":")), "")
+        if not reason and err == "unknown command":
+            reason = "unsupported"
+        ready = 0.0
+        if reason == "recast":
+            m = re.search(r"ready in (\d+) s", err)
+            ready = float(m.group(1)) if m else 0.0
+        return AaResult(False, err, reason=reason, ready_in=ready)
+
+
+
 def coin_payable(have: tuple[int, int, int, int], want: tuple[int, int, int, int]) -> bool:
     """Whether carried coin `have` (platinum, gold, silver, copper) pays `want` coin for coin, as the server's give
     makes it up: each coin from what's carried of it, a coin short of broken from the nearest bigger one first
@@ -768,6 +796,19 @@ class Bot:
         cmd = pb.Command()
         cmd.buy_aa.rank_id = int(rank_id)
         return await self.command(cmd)
+
+    async def activate_aa(self, aa_id: int = 0, rank_id: int = 0, target: Spawn | int | None = None) -> AaResult:
+        """Use an activated (click) alternate advancement ability the character owns, as the client's AA hotkey does: by its aa_ability id
+        (the rank owned is used) or a rank id of it, on `target` (None: the current target, or yourself without one). An AaResult: ok, or
+        `reason` why not ("not owned", "recast" with `ready_in` seconds, "target", "passive", "can't use", "charges", "casting", "refused":
+        the cast didn't start, its chat says why; "unsupported" on a server without the command). Mass Group Buff (aa 35) makes the next
+        group spell reach everyone within its area, at twice the mana."""
+        cmd = pb.Command()
+        cmd.alt_activate.aa_id = int(aa_id)
+        cmd.alt_activate.rank_id = int(rank_id)
+        if target is not None:
+            cmd.alt_activate.target_id = target if isinstance(target, int) else target.ID
+        return AaResult.of(await self.command(cmd))
 
     async def surface(self, timeout: float = 30) -> MoveResult:
         """Under water: swim straight up to the surface for air (Me.Air: seconds left). The MoveResult
