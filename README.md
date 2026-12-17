@@ -247,6 +247,15 @@ ever see protocol state, never raw packets.
   blue for another leader's, grey for a free one, each with its name and the leaders camped there; and a **Trail** layer, where this character has
   been in the last half hour, coloured by what it was doing.
 - The route a walk is taking, drawn as a line to where the character is going, and its model, race and gender, buffs and experience.
+- A **Raid** panel and the raid's marks, when an AI layer sets `viewer.raid` (a function returning a dict, or None when the character is in
+  no raid; served at `GET /raid`, which the page asks every 2 s): the panel shows `target`, `kind`, `objective`, `mode`, `started`,
+  `elapsed_s`, `outcome`, `step`, `phases` (`[{id, state}]`, state `done`, `now`, `to come` or `skipped`), `sweep` (`{stops_done, stops,
+  kills, items, minutes_left}`), `zone_clear` (`{up, start, pass, named_up, rate_per_min, eta_min, done}`), `boss` (`{name, up, hp,
+  engaged, adds}`), `heading` (`{name, at: [x, y, z], why}`), `deaths` (`{leaders, bots, raised, dead_now}`), `squads` (`[{name, mt,
+  puller, groups, alive, of, stops, region_stops, region_left, fighting, heading, hull: [[x, y], ...]}]`) and `decisions` (`[{t, squad,
+  text, n}]`, newest first); the map marks `targets` (`[{x, y, z, n, named}]`), each squad's `hull` and `heading`, and the raid's
+  `heading`; **Fit raid** zooms to `members` (`[{n, x, y, squad, alive}]`), the targets and the headings. Any key may be left out.
+  Coordinates are the game's.
 - Its state as server-sent events at `/events` (any origin may read it), which is what the guild's live 3D view draws from; `?v=log` opens the
   log and chat tab.
 

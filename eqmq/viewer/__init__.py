@@ -146,6 +146,9 @@ class MapViewer(MQPlugin):
         # fn() -> {"rows": [[label, text], ...]} or None: what the shown character is doing and why,
         # in its own panel (an AI layer sets it; the SDK has no plans of its own)
         self.plan = None
+        # fn() -> dict or None: a raid the shown character is in, for the Raid panel and its map marks (GET /raid, the page asks every
+        # RAID_POLL seconds; the shape is in the README). An AI layer sets it; None, or a None answer, and the panel stays hidden
+        self.raid = None
 
     def note(self, text: str, kind: str = "info") -> None:
         """Add a line to the page's log (kinds: info, decision, zone, chat, trade, kill, loot, level, death, good)."""
@@ -319,6 +322,14 @@ class MapViewer(MQPlugin):
                     return 200, "image/png", fh.read()
             except OSError:
                 return None
+        if path == "/raid":
+            data = None
+            if self.raid:
+                try:
+                    data = self.raid()
+                except Exception:
+                    log.debug("raid failed", exc_info=True)
+            return 200, "application/json", json.dumps(data, separators=(",", ":")).encode()
         if path == "/navmesh":
             zone = self.bot.Zone
             data = self.nav.get(zone.ShortName) if zone else {"polys": [], "links": [], "error": "not in a zone"}
