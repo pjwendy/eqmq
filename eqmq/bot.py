@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import inspect
 import logging
 import math
@@ -18,7 +19,7 @@ from .state import StateMirror
 from .tlo import (BAG_SLOTS_BEGIN, BANK_BAGS_BEGIN, BANK_SLOTS, CON_COLORS, CURSOR_SLOT, FACTIONS, GENERAL_SLOTS, BookSpell, BotGear,
                   Group, Item, Me, Raid, Spawn, Zone, WORLD_CONTAINER, WORLD_SLOT)
 
-SDK_VERSION = "eqmq/0.24"
+SDK_VERSION = "eqmq/0.25"
 COMMAND_TIMEOUT = 10.0
 DESTROY_SEEN_TRIES = 8   # destroy(): looks at the cursor this many times, 0.25 s apart, for the item picked up before destroying it
 CURSOR_BAG_BEGIN = 6010  # what a bag on the cursor holds: 6010 + index (the server's EQ::invbag::CURSOR_BAG_BEGIN)
@@ -228,6 +229,33 @@ class SpawnSeen:
     z: float
     hp_pct: int
     engaged: bool
+
+
+@dataclass(frozen=True)
+class GroundSpawnSeen:
+    """Where the nearest ground spawn of an item that's up lies in your zone (Bot.locate_ground_spawn). picked: it was within reach,
+    so the click picked it up (it's on the cursor now: put it away)."""
+    item_id: int
+    x: float
+    y: float
+    z: float
+    distance: float
+    picked: bool = False
+
+
+_GROUND_AT = re.compile(r"at \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\), (-?[\d.]+) away")
+
+
+def ground_spawn_seen(item_id: int, result: "CommandResult") -> GroundSpawnSeen | None:
+    """A pick_up's answer read for where the item lies: the server's refusal names the nearest one up and how far it is; ok means it
+    was picked (distance 0); None: none of it is up in the zone (or another refusal: something on the cursor)."""
+    if result.ok:
+        return GroundSpawnSeen(int(item_id), 0.0, 0.0, 0.0, 0.0, True)
+    m = _GROUND_AT.search(result.error or "")
+    if not m:
+        return None
+    x, y, z, d = (float(g) for g in m.groups())
+    return GroundSpawnSeen(int(item_id), x, y, z, d)
 
 
 @dataclass(frozen=True)
@@ -672,6 +700,13 @@ class Bot:
         cmd = pb.Command()
         cmd.click_object.item_id = item_id
         return await self.command(cmd)
+
+    async def locate_ground_spawn(self, item_id: int) -> GroundSpawnSeen | None:
+        """Is a ground spawn of this item up in your zone, and where: the nearest one (x, y, z, distance), or None when none is up
+        (picked by someone, back after its respawn time). The protocol sends no list of the zone's ground spawns: this is pick_up's click
+        from where you stand, whose refusal names the nearest one; within reach (25) the click is the pick-up itself (picked: on the
+        cursor, put it away)."""
+        return ground_spawn_seen(item_id, await self.pick_up(item_id))
 
     async def click_object(self, object_id: int) -> CommandResult:
         """Open a world container (a forge, oven, kiln, brew barrel, loom...) by its id in the zone's object table, as a click on

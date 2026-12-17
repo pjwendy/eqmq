@@ -87,6 +87,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async hail(spawn: Spawn \| int \| None = None) -> CommandResult` | Hail a spawn (None: your target), as the client's Hail key: target it, then say "Hail, <its name>" (a quest NPC answers). |
 | `async heal_hold(seconds: float) -> CommandResult` | No heal on yourself from bots for `seconds` (at most 600; 0 lifts it): a raid puller on a hate list before the main tank has its mob, since a heal on someone hated puts the healer on every hate list that has them. Bots skip you as a heal target, and their group heals while you're in reach. |
 | `async invite(who: Spawn \| str \| None = None) -> CommandResult` | Invite a player or one of your bots to your group (None: your target), as /invite. |
+| `async locate_ground_spawn(item_id: int) -> GroundSpawnSeen \| None` | Is a ground spawn of this item up in your zone, and where: the nearest one (x, y, z, distance), or None when none is up (picked by someone, back after its respawn time). The protocol sends no list of the zone's ground spawns: this is pick_up's click from where you stand, whose refusal names the nearest one; within reach (25) the click is the pick-up itself (picked: on the cursor, put it away). |
 | `async loot(corpse: Spawn \| int, timeout: float = 10, peek: bool = False, only: list[str] \| None = None) -> LootResult` | Loot everything from a corpse (walk within ~10 units first). peek: take nothing, only see what's on it (Left; the coin is taken, as opening it does). only: take just these items (a name each), the rest left on it (a raid's drops shared out). The server refuses every item while something is on the cursor (empty it first). |
 | `async memorize(gem: int, spell: int \| str \| None, wait: bool = True, timeout: float = 15) -> CommandResult` | Memorise a spell from your book into gem (1-based); None forgets it. As /memspell. |
 | `async move_item(from_slot: int, to_slot: int, quantity: int = 0) -> CommandResult` | Move an item, swapping with whatever is there: equip it, or put a bag in a general slot. |
@@ -687,6 +688,20 @@ A zone change: "LEAVING" (on the way), "ARRIVED" (in Zone, state is fresh) or "R
 
 ## Other classes
 
+### GroundSpawnSeen
+
+Where the nearest ground spawn of an item that's up lies in your zone (Bot.locate_ground_spawn). picked: it was within reach,
+so the click picked it up (it's on the cursor now: put it away).
+
+| Field | Type | |
+|---|---|---|
+| `item_id` | `int` |  |
+| `x` | `float` |  |
+| `y` | `float` |  |
+| `z` | `float` |  |
+| `distance` | `float` |  |
+| `picked` | `bool` |  |
+
 ### SpawnQueryResult
 
 Bot.spawn_query's answer: whether the zone (instance 0) is up, and the matching NPCs alive in it.
@@ -739,7 +754,7 @@ One NPC a SpawnQuery found alive in its zone right now.
 | `GENERAL_SLOTS` | `(23, 24, 25, 26, 27, 28, 29, 30, 31, 32)` |
 | `PET_COMMANDS` | `{'health': 0, 'leader': 1, 'attack': 2, 'qattack': 3, 'follow': 4, 'guard': 5...` |
 | `RAID_GROUPLESS` | `4294967295` |
-| `SDK_VERSION` | `'eqmq/0.24'` |
+| `SDK_VERSION` | `'eqmq/0.25'` |
 | `WORLD_CONTAINER` | `1000` |
 | `WORLD_SLOT` | `4000` |
 | `WORN_SLOTS` | `{'charm': 0, 'ear1': 1, 'head': 2, 'face': 3, 'ear2': 4, 'neck': 5, 'shoulder...` |
