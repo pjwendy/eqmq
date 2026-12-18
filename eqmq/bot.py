@@ -334,6 +334,10 @@ def _drop(waiting: list, fut) -> None:
         waiting.remove(fut)
 
 class Bot:
+    # item ids this session never destroys, sells, hands to a bot or puts in a bot's pack (guarded_refusal): a safety net under the
+    # program's own choices, for what it must never lose whatever a list or a database read says. Set it on the instance
+    guarded: frozenset[int] = frozenset()
+
     def __init__(self, network: INetworkClient, token: str, character: str, eqstr: str | None = None):
         self._net = network
         self._token = token
@@ -1226,6 +1230,8 @@ class Bot:
     async def sell(self, npc: Spawn | int, item: Item | int, quantity: int = 0) -> CommandResult:
         """Sell an item from your inventory (all of a stack by default) to an open merchant. Never a bag with things in it: the
         server sells it with them, paying for the bag alone (Client::Handle_OP_ShopPlayerSell has no check; the client's own window does)."""
+        if (no := self.guarded_refusal(item, "sold")) is not None:
+            return no
         held = self.bag_holds(item if isinstance(item, int) else item.Slot)
         if held:
             return CommandResult(False, f"not sold: the bag holds {len(held)} things ({held[0].Name}, ...)")
@@ -1268,6 +1274,18 @@ class Bot:
         cmd.parcel_retrieve.item_id = parcel.ItemID
         return await self.command(cmd)
 
+    def guarded_refusal(self, item: Item | int, what: str) -> CommandResult | None:
+        """A refusal when the item (an Item, or the slot it is in: the cursor's thing for CURSOR_SLOT) is one of `guarded`; None otherwise.
+        destroy, sell, give_to_bot and pack_give ask it first."""
+        if not self.guarded:
+            return None
+        slot = item if isinstance(item, int) else item.Slot
+        held = next((i for i in self._state.inventory if i.Slot == slot), None)
+        for it in (held, None if isinstance(item, int) else item):
+            if it is not None and it.ID in self.guarded:
+                return CommandResult(False, f"not {what}: {it.Name} is guarded")
+        return None
+
     async def destroy(self, item: Item | int) -> CommandResult:
         """Destroy an item (all of a stack), as the client's Destroy button: pick it up (whatever was
         on the cursor goes where it was) and destroy what's on the cursor.
@@ -1276,6 +1294,8 @@ class Bot:
         cursor's bag into a bag's slot ("A container holding items can't go inside another container") with no word to the move,
         so what was destroyed then was the bag on the cursor and everything in it (eq1 11 Dec: Garreth's and Wizzlenob's corpse
         Backpacks with their Tan Chain Bridles, 91,000 pp each, destroyed in place of a Froglok Tad Tongue and a Netted Mask)."""
+        if (no := self.guarded_refusal(item, "destroyed")) is not None:
+            return no
         slot = item if isinstance(item, int) else item.Slot
         if slot != CURSOR_SLOT:
             want = next((i.ID for i in self._state.inventory if i.Slot == slot), None) if isinstance(item, int) else item.ID
@@ -1334,6 +1354,8 @@ class Bot:
                           timeout: float = 5) -> CommandResult:
         """Hand an item from your inventory to one of your bots (^inventorygive), optionally into a
         worn slot. Whatever it wore there comes back to your cursor. Not while engaged."""
+        if (no := self.guarded_refusal(item, "given to a bot")) is not None:
+            return no
         from_slot = item if isinstance(item, int) else item.Slot
         if from_slot != CURSOR_SLOT:
             # the bot gets whatever is on the cursor, so it must be empty first
@@ -1397,6 +1419,8 @@ class Bot:
         """Put an item from your inventory into one of your bots' packs (^pack: its general slots and the
         bags in them, carried, not worn): onto a stack of the same, a bag into a free slot, anything else
         into a bag with room. A bag must be empty. Not while engaged or trading."""
+        if (no := self.guarded_refusal(item, "put in a bot's pack")) is not None:
+            return no
         from_slot = item if isinstance(item, int) else item.Slot
         if from_slot != CURSOR_SLOT:
             if any(i.Slot == CURSOR_SLOT for i in self.Inventory()):
