@@ -19,7 +19,7 @@ from .state import StateMirror
 from .tlo import (BAG_SLOTS_BEGIN, BANK_BAGS_BEGIN, BANK_SLOTS, CON_COLORS, CURSOR_SLOT, FACTIONS, GENERAL_SLOTS, BookSpell, BotGear,
                   Group, Item, Me, Raid, Spawn, Zone, WORLD_CONTAINER, WORLD_SLOT)
 
-SDK_VERSION = "eqmq/0.25"
+SDK_VERSION = "eqmq/0.26"
 COMMAND_TIMEOUT = 10.0
 DESTROY_SEEN_TRIES = 8   # destroy(): looks at the cursor this many times, 0.25 s apart, for the item picked up before destroying it
 CURSOR_BAG_BEGIN = 6010  # what a bag on the cursor holds: 6010 + index (the server's EQ::invbag::CURSOR_BAG_BEGIN)
@@ -183,6 +183,13 @@ class Death:
     CorpseID: int
     SpellID: int
     Damage: int
+
+
+# EQ's language ids (Bot.chat's language; a SkillUp's SkillID is 100 + the id), as the client's /language list has them
+LANGUAGES = {0: "Common Tongue", 1: "Barbarian", 2: "Erudian", 3: "Elvish", 4: "Dark Elvish", 5: "Dwarvish", 6: "Troll", 7: "Ogre",
+             8: "Gnomish", 9: "Halfling", 10: "Thieves Cant", 11: "Old Erudian", 12: "Elder Elvish", 13: "Froglok", 14: "Goblin",
+             15: "Gnoll", 16: "Combine Tongue", 17: "Elder Teir'Dal", 18: "Lizardman", 19: "Orcish", 20: "Faerie", 21: "Dragon",
+             22: "Elder Dragon", 23: "Dark Speech", 24: "Vah Shir", 25: "Alaran", 26: "Hadal", 27: "Unknown"}
 
 
 @dataclass(frozen=True)
@@ -614,21 +621,26 @@ class Bot:
         cmd.attack.on = on
         return await self.command(cmd)
 
-    async def chat(self, channel: int, text: str, to: str = "") -> CommandResult:
+    async def chat(self, channel: int, text: str, to: str = "", language: int = 0) -> CommandResult:
+        """Say text on a channel, in a language (LANGUAGES: 0 Common Tongue, 12 Elder Elvish, 14 Goblin ...), as the client's
+        /language picks it. The server takes the character's own skill in it: an NPC that answers only in a language hears it, and
+        group chat in it trains the group's skill in it (the speaker's own too, Skills:SelfLanguageLearning); a SkillUp event with
+        SkillID 100 + language says so."""
         cmd = pb.Command()
         cmd.chat.channel = channel
         cmd.chat.text = text
         cmd.chat.to = to
+        cmd.chat.language = int(language)
         return await self.command(cmd)
 
-    async def say(self, text: str) -> CommandResult:
-        return await self.chat(pb.CHAT_SAY, text)
+    async def say(self, text: str, language: int = 0) -> CommandResult:
+        return await self.chat(pb.CHAT_SAY, text, language=language)
 
-    async def tell(self, to: str, text: str) -> CommandResult:
-        return await self.chat(pb.CHAT_TELL, text, to)
+    async def tell(self, to: str, text: str, language: int = 0) -> CommandResult:
+        return await self.chat(pb.CHAT_TELL, text, to, language=language)
 
-    async def group(self, text: str) -> CommandResult:
-        return await self.chat(pb.CHAT_GROUP, text)
+    async def group(self, text: str, language: int = 0) -> CommandResult:
+        return await self.chat(pb.CHAT_GROUP, text, language=language)
 
     async def sit(self, sit: bool = True) -> CommandResult:
         cmd = pb.Command()

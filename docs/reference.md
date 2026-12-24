@@ -63,7 +63,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async buy(npc: Spawn \| int, merchant_slot: int, quantity: int = 1) -> CommandResult` | Buy from an open merchant (its Item.Slot). The server checks coin, lore and room. |
 | `async buy_aa(rank_id: int) -> CommandResult` | Spend AA points on one rank of an alternate advancement ability, as the client's AA window does (rank_id is aa_ranks.id, the next rank of the ability; the server checks the level, the price and the prerequisites and says why when it won't). |
 | `async cast(spell: int \| str, target: Spawn \| int \| None = None, wait: bool = False, timeout: float = 30) -> CommandResult` | Cast the spell in a gem: a gem number (1-based) or a memorised spell's name, as /cast. |
-| `async chat(channel: int, text: str, to: str = ) -> CommandResult` |  |
+| `async chat(channel: int, text: str, to: str = , language: int = 0) -> CommandResult` | Say text on a channel, in a language (LANGUAGES: 0 Common Tongue, 12 Elder Elvish, 14 Goblin ...), as the client's /language picks it. The server takes the character's own skill in it: an NPC that answers only in a language hears it, and group chat in it trains the group's skill in it (the speaker's own too, Skills:SelfLanguageLearning); a SkillUp event with SkillID 100 + language says so. |
 | `async click_door(door_id: int, timeout: float = 30.0) -> ZoneChange` | Click a door in this zone by its door id (0-255), as the client does: stand within its reach first. A door with a destination (a teleporter, a Plane of Knowledge book) zones you where it goes: returns once you're there (ARRIVED), or why not (REFUSED: the server's reason; TIMEOUT: clicked, but nothing took you anywhere: too far, or a door that only opens). |
 | `async click_object(object_id: int) -> CommandResult` | Open a world container (a forge, oven, kiln, brew barrel, loom...) by its id in the zone's object table, as a click on it does: stand beside it first (the server checks). Put what you combine into its slots (WORLD_SLOT + 0...: move_item), then combine(); close_object() when done. |
 | `async close(hold: bool = False) -> None` | End the session: the character logs out. A program that goes away without closing (it crashed, or it's restarting) leaves its characters held by the server, frozen with their fights, for its next connect to take back (bot.resumed); hold=True closes the same way on purpose. |
@@ -84,7 +84,8 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async give(npc: Spawn \| int, item: Item \| int, quantity: int = 0, more: list[tuple[Item \| int, int]] \| None = None, coin: tuple[int, int, int, int] \| None = None) -> CommandResult` | Hand an item from your inventory (all of a stack by default) to an NPC beside you, as the trade window does: its script takes it (a quest's hand-in). Not while it's fighting. A player of your guild that is a headless session in the same zone works too, one item and no coin (the server plays both sides of the trade window; no-drop items only where the server's World:FVNoDropFlag lets them be traded, attuned ones never). more: further (item or slot, quantity) in the same trade, up to seven (a hand-in of several: the script looks at the whole trade). coin: (platinum, gold, silver, copper) put in the trade's coin slots with the items, to an NPC only (a quest's "a bear skin and 15 gold": scripts compare each coin exactly, so give (0, 15, 0, 0), not (1, 5, 0, 0)). A coin you're short of is made from a bigger one, as the client's change does; not enough coin (coin_payable): nothing is given, an error. Needs a server from 4 Dec 2026 (an older one gives the items without the coin). |
 | `async give_to_bot(bot_name: str, item: Item \| int, slot: int \| None = None, timeout: float = 5) -> CommandResult` | Hand an item from your inventory to one of your bots (^inventorygive), optionally into a worn slot. Whatever it wore there comes back to your cursor. Not while engaged. |
 | `async gm_zone(short_name: str, timeout: float = 90) -> ZoneChange` | Zone with the GM command #zone (needs GM status) and wait until in the new zone. |
-| `async group(text: str) -> CommandResult` |  |
+| `async group(text: str, language: int = 0) -> CommandResult` |  |
+| `guarded_refusal(item: Item \| int, what: str) -> CommandResult \| None` | A refusal when the item (an Item, or the slot it is in: the cursor's thing for CURSOR_SLOT) is one of `guarded`; None otherwise. destroy, sell, give_to_bot and pack_give ask it first. |
 | `async hail(spawn: Spawn \| int \| None = None) -> CommandResult` | Hail a spawn (None: your target), as the client's Hail key: target it, then say "Hail, <its name>" (a quest NPC answers). |
 | `async heal_hold(seconds: float) -> CommandResult` | No heal on yourself from bots for `seconds` (at most 600; 0 lifts it): a raid puller on a hate list before the main tank has its mob, since a heal on someone hated puts the healer on every hate list that has them. Bots skip you as a heal target, and their group heals while you're in reach. |
 | `async invite(who: Spawn \| str \| None = None) -> CommandResult` | Invite a player or one of your bots to your group (None: your target), as /invite. |
@@ -113,7 +114,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async route_length(x: float, y: float, z: float \| None = None, timeout: float = 5) -> float \| None` | How far a walk to (in-game x, y, z) would be along the navmesh, without walking; None if there's no way there. A walk under way carries on. |
 | `async route_path(x: float, y: float, z: float \| None = None, timeout: float = 5) -> list[tuple[float, float, float]] \| None` | The points of the walk to (in-game x, y, z) along the navmesh, in order (at most about 120), without walking; None if there's no way there. |
 | `async run(plugins: list[MQPlugin] \| str \| None = None, frame_ms: int = 100) -> None` | Run plugins until the bot disconnects: on_load, then on_frame every frame, then on_clean. |
-| `async say(text: str) -> CommandResult` |  |
+| `async say(text: str, language: int = 0) -> CommandResult` |  |
 | `async scribe(scroll: Item, book_slot: int \| None = None) -> CommandResult` | Scribe a spell scroll from your inventory into the spellbook, as the client: pick it up, write it into a free page. |
 | `async sell(npc: Spawn \| int, item: Item \| int, quantity: int = 0) -> CommandResult` | Sell an item from your inventory (all of a stack by default) to an open merchant. Never a bag with things in it: the server sells it with them, paying for the bag alone (Client::Handle_OP_ShopPlayerSell has no check; the client's own window does). |
 | `async send_money(npc: Spawn \| int, to: str, platinum: int, note: str = ) -> CommandResult` | Send platinum you carry as a parcel to a character, at a parcel merchant whose window is open (the server stages it from your purse, as the client's coin move into the parcel window does). One parcel every 30 seconds, as for items. |
@@ -127,7 +128,7 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async stopcast() -> CommandResult` |  |
 | `async surface(timeout: float = 30) -> MoveResult` | Under water: swim straight up to the surface for air (Me.Air: seconds left). The MoveResult when there, or REFUSED with why not (not under water, something solid above). |
 | `async target(spawn: Spawn \| int \| None) -> CommandResult` | Target a spawn (or None to clear). The result means 'asked'; check bot.Target after. Targeting yourself (a port, a bind, a corpse summon cast on you) turns auto-attack off first: left on, every round says "Try attacking someone other than yourself". |
-| `async tell(to: str, text: str) -> CommandResult` |  |
+| `async tell(to: str, text: str, language: int = 0) -> CommandResult` |  |
 | `async train_skill(trainer: Spawn \| int, skill: int, times: int = 1) -> CommandResult` | Train a skill at your class's guildmaster (stand within reach of it), as the training window: `skill` is EQ's skill number (48 Pick Pockets, 42 Sneak, 29 Hide...), trained `times` times (at most 50), a practice point and some coin each; a skill you have never had starts at its first value. The server checks the trainer, your class, your points and the cap; the new value comes as a SkillUp event ("skill" handlers). |
 | `async use_item(item: Item \| int) -> CommandResult` | Right-click an item (or a slot): its click effect, a potion or food, or a tome, which teaches you its discipline. |
 | `async wait_closed() -> None` |  |
@@ -772,9 +773,10 @@ One NPC a SpawnQuery found alive in its zone right now.
 | `CHAT_TELL` | `7` |
 | `CURSOR_SLOT` | `33` |
 | `GENERAL_SLOTS` | `(23, 24, 25, 26, 27, 28, 29, 30, 31, 32)` |
+| `LANGUAGES` | `{0: 'Common Tongue', 1: 'Barbarian', 2: 'Erudian', 3: 'Elvish', 4: 'Dark Elvi...` |
 | `PET_COMMANDS` | `{'health': 0, 'leader': 1, 'attack': 2, 'qattack': 3, 'follow': 4, 'guard': 5...` |
 | `RAID_GROUPLESS` | `4294967295` |
-| `SDK_VERSION` | `'eqmq/0.25'` |
+| `SDK_VERSION` | `'eqmq/0.26'` |
 | `WORLD_CONTAINER` | `1000` |
 | `WORLD_SLOT` | `4000` |
 | `WORN_SLOTS` | `{'charm': 0, 'ear1': 1, 'head': 2, 'face': 3, 'ear2': 4, 'neck': 5, 'shoulder...` |

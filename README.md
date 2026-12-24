@@ -103,7 +103,7 @@ mob died shows up in state and events, as it would on a player's screen.
 | | |
 |---|---|
 | `target(spawn or id)`, `face(spawn)`, `attack(on=True)` | Target, face, auto-attack. |
-| `say(text)`, `tell(to, text)`, `group(text)`, `chat(channel, text)` | Talk. `say("#...")` is a GM command (if your account may), `say("^...")` an EQEmu bot command. |
+| `say(text)`, `tell(to, text)`, `group(text)`, `chat(channel, text)` | Talk. `say("#...")` is a GM command (if your account may), `say("^...")` an EQEmu bot command. Each takes `language=` (`eqmq.LANGUAGES`: 12 Elder Elvish, 14 Goblin ...; default 0 Common Tongue): the server uses your own skill in it, an NPC that answers only in a language hears it, and group chat in it trains the language (a `SkillUp` with SkillID 100 + the language). |
 | `sit()`, `stand()` | |
 | `moveto(x, y, z, wait=False)` | Walk along the server's navmesh at your run speed. With `wait=True` you get a `MoveResult` when the walk ends: `ARRIVED`, `STOPPED`, `STUCK`, `NO_PATH`, `ZONE_LINE`, `LOCKED` (a door you have no key for) or `REFUSED`. |
 | `route_length(x, y, z)` | How far that walk would be, without walking (`None`: no way there). |
