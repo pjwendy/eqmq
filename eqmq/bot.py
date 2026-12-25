@@ -19,7 +19,7 @@ from .state import StateMirror
 from .tlo import (BAG_SLOTS_BEGIN, BANK_BAGS_BEGIN, BANK_SLOTS, CON_COLORS, CURSOR_SLOT, FACTIONS, GENERAL_SLOTS, BookSpell, BotGear,
                   Group, Item, Me, Raid, Spawn, Zone, WORLD_CONTAINER, WORLD_SLOT)
 
-SDK_VERSION = "eqmq/0.27"
+SDK_VERSION = "eqmq/0.28"
 COMMAND_TIMEOUT = 10.0
 DESTROY_SEEN_TRIES = 8   # destroy(): looks at the cursor this many times, 0.25 s apart, for the item picked up before destroying it
 CURSOR_BAG_BEGIN = 6010  # what a bag on the cursor holds: 6010 + index (the server's EQ::invbag::CURSOR_BAG_BEGIN)
@@ -664,6 +664,20 @@ class Bot:
         return (else your bind) after its removal delay (DynamicZone:ClientRemovalDelayMS, a minute here). Refused when in none."""
         cmd = pb.Command()
         cmd.dz_quit.SetInParent()
+        return await self.command(cmd)
+
+    async def task_accept(self, task_id: int) -> CommandResult:
+        """Accept a task the last task selector offered you (Me.TaskOffers), as the task window's Accept. Refused when it isn't offered;
+        the server then checks its NPC (gone, or over 60 away: nothing happens) and, for a shared task, the group or raid. Me.Tasks shows
+        it once taken."""
+        cmd = pb.Command()
+        cmd.task_accept.task_id = int(task_id)
+        return await self.command(cmd)
+
+    async def task_quit(self, task_id: int) -> CommandResult:
+        """Drop a task you hold (Me.Tasks), as the task window's Quit (a shared task's through world). Refused when you hold no such task."""
+        cmd = pb.Command()
+        cmd.task_quit.task_id = int(task_id)
         return await self.command(cmd)
 
     async def moveto(self, x: float, y: float, z: float | None = None, wait: bool = False,

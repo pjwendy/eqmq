@@ -3,7 +3,7 @@
 Generated from the code by `tools/gen_reference.py`; don't edit by hand. The README is the tour; this is the list. Names follow MacroQuest where MacroQuest has one (`Me.PctHPs`, `Spawn.Distance`), and the server's protocol is in [headless-protocol.md](https://github.com/pjwendy/Server/blob/headless/docs/headless-protocol.md).
 
 - The session: [connect](#connect), [Bot](#bot), [CommandResult](#commandresult), [Refused](#refused), [MQPlugin](#mqplugin), [load_plugins](#load_plugins)
-- Top-level objects (TLOs): [Me](#me), [Expedition](#expedition), [Lockout](#lockout), [Spawn](#spawn), [Group](#group), [GroupMember](#groupmember), [Raid](#raid), [RaidMember](#raidmember), [Zone](#zone), [ZoneExit](#zoneexit)
+- Top-level objects (TLOs): [Me](#me), [Expedition](#expedition), [Lockout](#lockout), [Task](#task), [TaskStep](#taskstep), [TaskOffer](#taskoffer), [Spawn](#spawn), [Group](#group), [GroupMember](#groupmember), [Raid](#raid), [RaidMember](#raidmember), [Zone](#zone), [ZoneExit](#zoneexit)
 - What you carry and cast: [Item](#item), [Buff](#buff), [Gem](#gem), [BookSpell](#bookspell), [Resists](#resists), [BotGear](#botgear), [PackItem](#packitem)
 - Results and events: [MoveResult](#moveresult), [NavNote](#navnote), [LootResult](#lootresult), [Merchant](#merchant), [Parcel](#parcel), [Consider](#consider), [Death](#death), [SkillUp](#skillup), [PickPocket](#pickpocket), [ZoneChange](#zonechange), [Chat](#chat), [Message](#message)
 - [Slash commands](#slash-commands)
@@ -131,6 +131,8 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async stopcast() -> CommandResult` |  |
 | `async surface(timeout: float = 30) -> MoveResult` | Under water: swim straight up to the surface for air (Me.Air: seconds left). The MoveResult when there, or REFUSED with why not (not under water, something solid above). |
 | `async target(spawn: Spawn \| int \| None) -> CommandResult` | Target a spawn (or None to clear). The result means 'asked'; check bot.Target after. Targeting yourself (a port, a bind, a corpse summon cast on you) turns auto-attack off first: left on, every round says "Try attacking someone other than yourself". |
+| `async task_accept(task_id: int) -> CommandResult` | Accept a task the last task selector offered you (Me.TaskOffers), as the task window's Accept. Refused when it isn't offered; the server then checks its NPC (gone, or over 60 away: nothing happens) and, for a shared task, the group or raid. Me.Tasks shows it once taken. |
+| `async task_quit(task_id: int) -> CommandResult` | Drop a task you hold (Me.Tasks), as the task window's Quit (a shared task's through world). Refused when you hold no such task. |
 | `async tell(to: str, text: str, language: int = 0) -> CommandResult` |  |
 | `async train_skill(trainer: Spawn \| int, skill: int, times: int = 1) -> CommandResult` | Train a skill at your class's guildmaster (stand within reach of it), as the training window: `skill` is EQ's skill number (48 Pick Pockets, 42 Sneak, 29 Hide...), trained `times` times (at most 50), a practice point and some coin each; a skill you have never had starts at its first value. The server checks the trainer, your class, your points and the cap; the new value comes as a SkillUp event ("skill" handlers). |
 | `async use_item(item: Item \| int) -> CommandResult` | Right-click an item (or a slot): its click effect, a potion or food, or a tome, which teaches you its discipline. |
@@ -224,6 +226,8 @@ Instantiate every MQPlugin subclass found in directory/*.py (files starting with
 | `Expedition` | `'Expedition \| None'` | the expedition you are a member of (None: none, or an older server) |
 | `Lockouts` | `tuple` | Lockout, your expedition lockouts not yet run out |
 | `Ducking` | `bool` | crouched (bot.duck()) |
+| `TaskOffers` | `tuple` | TaskOffer, the last task selector's offers to you until one is accepted (bot.task_accept) |
+| `Tasks` | `tuple` | Task, the tasks you hold |
 
 | Property | |
 |---|---|
@@ -277,6 +281,77 @@ An expedition lockout not yet run out, as /dzlistlockouts: Event "Replay Timer" 
 | `Event` | `str` |  |
 | `SecondsLeft` | `int` |  |
 | `Replay` | `bool` |  |
+
+### Task
+
+A task you hold (solo, shared or a quest) and its steps. It ends when its last required step is done (the server rewards it then).
+
+| Field | Type | |
+|---|---|---|
+| `TaskID` | `int` |  |
+| `Title` | `str` |  |
+| `Type` | `int` | TASK_TYPES |
+| `SecondsLeft` | `int` | -1: no time limit |
+| `Steps` | `tuple` | TaskStep |
+| `Description` | `str` |  |
+
+| Property | |
+|---|---|
+| `Open` | The steps to do now: active and not optional. |
+
+| Method | |
+|---|---|
+| `from_pb(t) -> "Task"` |  |
+
+### TaskStep
+
+One step (activity) of a task you hold, as the task window shows it. The next Step's open when every one of this Step is done.
+
+| Field | Type | |
+|---|---|---|
+| `ActivityID` | `int` |  |
+| `Step` | `int` |  |
+| `Type` | `int` | STEP_TYPES: 1 deliver, 2 kill, 3 loot, 4 speak, 5 explore, 11 touch (a zone entered, a switch clicked), ... |
+| `State` | `int` | STEP_HIDDEN (not open yet), STEP_ACTIVE, STEP_DONE |
+| `Done` | `int` |  |
+| `Goal` | `int` |  |
+| `Target` | `str` | the NPC or place named |
+| `Description` | `str` |  |
+| `Items` | `str` | the items asked (names) |
+| `Npcs` | `str` | the NPCs that count: '\|'-separated names (underscores for spaces) or ids |
+| `ItemIDs` | `str` | the item ids that count, '\|'-separated |
+| `ZoneIDs` | `tuple` | the zones it counts in (empty: any) |
+| `ZoneVersion` | `int` |  |
+| `Optional` | `bool` |  |
+| `DzSwitchID` | `int` |  |
+| `Area` | `'tuple \| None'` | an explore step's box: (min_x, min_y, min_z, max_x, max_y, max_z) |
+
+| Property | |
+|---|---|
+| `Active` |  |
+| `Complete` |  |
+| `Kind` |  |
+
+| Method | |
+|---|---|
+| `from_pb(s) -> "TaskStep"` |  |
+
+### TaskOffer
+
+A task an NPC's task selector offers you (the task window's list): bot.task_accept(TaskID) takes it, within 60 of the NPC. A shared
+task (Type 1) takes your group or raid in, as the server checks it (members MinPlayers-MaxPlayers, their levels and lockouts).
+
+| Field | Type | |
+|---|---|---|
+| `TaskID` | `int` |  |
+| `Title` | `str` |  |
+| `NpcID` | `int` | the offering NPC's spawn id |
+| `Npc` | `str` |  |
+| `Type` | `int` | 0 a task (solo), 1 shared, 2 a quest (TASK_TYPES) |
+| `MinPlayers` | `int` |  |
+| `MaxPlayers` | `int` |  |
+| `MinLevel` | `int` |  |
+| `MaxLevel` | `int` |  |
 
 ### Spawn
 
@@ -816,7 +891,10 @@ One NPC a SpawnQuery found alive in its zone right now.
 | `LANGUAGES` | `{0: 'Common Tongue', 1: 'Barbarian', 2: 'Erudian', 3: 'Elvish', 4: 'Dark Elvi...` |
 | `PET_COMMANDS` | `{'health': 0, 'leader': 1, 'attack': 2, 'qattack': 3, 'follow': 4, 'guard': 5...` |
 | `RAID_GROUPLESS` | `4294967295` |
-| `SDK_VERSION` | `'eqmq/0.27'` |
+| `SDK_VERSION` | `'eqmq/0.28'` |
+| `STEP_ACTIVE` | `1` |
+| `STEP_DONE` | `2` |
+| `STEP_HIDDEN` | `0` |
 | `WORLD_CONTAINER` | `1000` |
 | `WORLD_SLOT` | `4000` |
 | `WORN_SLOTS` | `{'charm': 0, 'ear1': 1, 'head': 2, 'face': 3, 'ear2': 4, 'neck': 5, 'shoulder...` |

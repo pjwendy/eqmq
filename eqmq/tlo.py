@@ -361,6 +361,88 @@ class Lockout:
     Replay: bool = False
 
 
+TASK_TYPES = {0: "task", 1: "shared", 2: "quest"}
+STEP_TYPES = {1: "deliver", 2: "kill", 3: "loot", 4: "speak", 5: "explore", 6: "tradeskill", 7: "fish", 8: "forage", 9: "cast",
+              10: "skill", 11: "touch", 13: "collect", 100: "coin"}
+STEP_HIDDEN, STEP_ACTIVE, STEP_DONE = 0, 1, 2
+
+
+@dataclass(frozen=True)
+class TaskOffer:
+    """A task an NPC's task selector offers you (the task window's list): bot.task_accept(TaskID) takes it, within 60 of the NPC. A shared
+    task (Type 1) takes your group or raid in, as the server checks it (members MinPlayers-MaxPlayers, their levels and lockouts)."""
+    TaskID: int
+    Title: str
+    NpcID: int           # the offering NPC's spawn id
+    Npc: str
+    Type: int = 0        # 0 a task (solo), 1 shared, 2 a quest (TASK_TYPES)
+    MinPlayers: int = 0
+    MaxPlayers: int = 0
+    MinLevel: int = 0
+    MaxLevel: int = 0
+
+
+@dataclass(frozen=True)
+class TaskStep:
+    """One step (activity) of a task you hold, as the task window shows it. The next Step's open when every one of this Step is done."""
+    ActivityID: int
+    Step: int
+    Type: int            # STEP_TYPES: 1 deliver, 2 kill, 3 loot, 4 speak, 5 explore, 11 touch (a zone entered, a switch clicked), ...
+    State: int           # STEP_HIDDEN (not open yet), STEP_ACTIVE, STEP_DONE
+    Done: int
+    Goal: int
+    Target: str = ""     # the NPC or place named
+    Description: str = ""
+    Items: str = ""      # the items asked (names)
+    Npcs: str = ""       # the NPCs that count: '|'-separated names (underscores for spaces) or ids
+    ItemIDs: str = ""    # the item ids that count, '|'-separated
+    ZoneIDs: tuple = ()  # the zones it counts in (empty: any)
+    ZoneVersion: int = -1
+    Optional: bool = False
+    DzSwitchID: int = 0
+    Area: "tuple | None" = None  # an explore step's box: (min_x, min_y, min_z, max_x, max_y, max_z)
+
+    @property
+    def Kind(self) -> str:
+        return STEP_TYPES.get(self.Type, str(self.Type))
+
+    @property
+    def Active(self) -> bool:
+        return self.State == STEP_ACTIVE
+
+    @property
+    def Complete(self) -> bool:
+        return self.State == STEP_DONE
+
+    @staticmethod
+    def from_pb(s) -> "TaskStep":
+        return TaskStep(ActivityID=s.activity_id, Step=s.step, Type=s.type, State=s.state, Done=s.done, Goal=s.goal, Target=s.target,
+                        Description=s.description, Items=s.items, Npcs=s.npcs, ItemIDs=s.item_ids, ZoneIDs=tuple(s.zone_ids),
+                        ZoneVersion=s.zone_version, Optional=s.optional, DzSwitchID=s.dz_switch_id,
+                        Area=(s.min_x, s.min_y, s.min_z, s.max_x, s.max_y, s.max_z) if s.has_area else None)
+
+
+@dataclass(frozen=True)
+class Task:
+    """A task you hold (solo, shared or a quest) and its steps. It ends when its last required step is done (the server rewards it then)."""
+    TaskID: int
+    Title: str
+    Type: int = 0         # TASK_TYPES
+    SecondsLeft: int = -1  # -1: no time limit
+    Steps: tuple = ()     # TaskStep
+    Description: str = ""
+
+    @property
+    def Open(self) -> tuple:
+        """The steps to do now: active and not optional."""
+        return tuple(s for s in self.Steps if s.Active and not s.Optional)
+
+    @staticmethod
+    def from_pb(t) -> "Task":
+        return Task(TaskID=t.task_id, Title=t.title, Type=t.type, SecondsLeft=t.seconds_left,
+                    Steps=tuple(TaskStep.from_pb(s) for s in t.steps), Description=t.description)
+
+
 @dataclass(frozen=True)
 class Me:
     ID: int
@@ -410,6 +492,8 @@ class Me:
     Expedition: "Expedition | None" = None  # the expedition you are a member of (None: none, or an older server)
     Lockouts: tuple = ()    # Lockout, your expedition lockouts not yet run out
     Ducking: bool = False   # crouched (bot.duck())
+    TaskOffers: tuple = ()  # TaskOffer, the last task selector's offers to you until one is accepted (bot.task_accept)
+    Tasks: tuple = ()       # Task, the tasks you hold
 
     @property
     def Night(self) -> bool:
@@ -483,6 +567,9 @@ class Me:
             Expedition=Expedition.from_pb(m.expedition) if m.HasField("expedition") else None,
             Lockouts=tuple(Lockout(lo.expedition, lo.event, lo.seconds_left, lo.replay) for lo in m.lockouts),
             Ducking=m.ducking,
+            TaskOffers=tuple(TaskOffer(o.task_id, o.title, o.npc_id, o.npc, o.type, o.min_players, o.max_players, o.min_level, o.max_level)
+                             for o in m.task_offers),
+            Tasks=tuple(Task.from_pb(t) for t in m.tasks),
         )
 
 
