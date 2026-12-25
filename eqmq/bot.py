@@ -344,6 +344,9 @@ class Bot:
     # item ids this session never destroys, sells, hands to a bot or puts in a bot's pack (guarded_refusal): a safety net under the
     # program's own choices, for what it must never lose whatever a list or a database read says. Set it on the instance
     guarded: frozenset[int] = frozenset()
+    # the server's ^cast takes "targetid <entity id>" (the Server fork's rule Bots:CommandExplicitTarget on): bot_cast names its target
+    # instead of targeting it. Off by default (stock EQEmu): the program that knows the server's rules sets it on the instance
+    explicit_bot_targets: bool = False
 
     def __init__(self, network: INetworkClient, token: str, character: str, eqstr: str | None = None):
         self._net = network
@@ -1400,6 +1403,35 @@ class Bot:
         finally:
             if watch in self._handlers["line"]:
                 self._handlers["line"].remove(watch)
+
+    async def bot_cast(self, what: str | int, bot_name: str | None = None, target: Spawn | int | None = None,
+                       settle: float = 0.2, after: float = 0.4) -> CommandResult:
+        """Order your bots to cast (^cast): `what` is a spell type's short name ("heals", "slows", "nukes"), a spell id (as ^cast spellid)
+        or the rest of a ^cast line ("aa 6000"); `bot_name` one bot (byname), else every spawned bot that can.
+
+        target: who it goes on (None: your own target, as ^cast). With explicit_bot_targets on (the server's Bots:CommandExplicitTarget),
+        the order names it ("targetid <id>") and your target stays where it is; the server checks it as if you had targeted it. Off, you
+        target it, wait `settle` for the server to have it, order, wait `after` for the bot to take it, and target back what you had (your
+        auto-attack back on if targeting yourself turned it off): the stock server casts on its owner's target only."""
+        spell = f"spellid {what}" if isinstance(what, int) else str(what).strip()
+        who = f"byname {bot_name}" if bot_name else "spawned"
+        tid = 0 if target is None else (target if isinstance(target, int) else target.ID)
+        if not tid:
+            return await self.DoCommand(f"/bot ^cast {spell} {who}")
+        if self.explicit_bot_targets:
+            return await self.DoCommand(f"/bot ^cast {spell} targetid {tid} {who}")
+        me = self.Me
+        was = me.TargetID if me else 0
+        swinging = bool(me is not None and tid == me.ID and was and was != me.ID and getattr(me, "Combat", False))
+        await self.target(tid)
+        await asyncio.sleep(settle)
+        result = await self.DoCommand(f"/bot ^cast {spell} {who}")
+        await asyncio.sleep(after)
+        if was and was != tid:
+            await self.target(was)
+            if swinging:
+                await self.attack(True)
+        return result
 
     async def _pack(self, command: str, until, timeout: float = 4, verb: str = "pack") -> list[str]:
         """Send a ^pack (or ^bank) command and collect what it says ("pack ..." lines) until until(line) or timeout."""
