@@ -330,6 +330,38 @@ class Spawn:
 
 
 @dataclass(frozen=True)
+class Expedition:
+    """The expedition (dynamic zone) you are a member of: an instance of `Zone` a quest made for its members (CreateExpedition). In its
+    zone, Zone.InstanceID is InstanceID. bot.dz_quit() leaves it, as /dzquit."""
+    ID: int
+    Name: str
+    Zone: str            # its zone's short name
+    ZoneID: int
+    InstanceID: int
+    Leader: str
+    Members: tuple = ()  # every member's name, yours too (clients only: bots aren't members)
+    SecondsLeft: int = 0  # till the instance ends (its members are then moved to the safe return)
+    Locked: bool = False  # no new members
+    MinPlayers: int = 0
+    MaxPlayers: int = 0
+
+    @staticmethod
+    def from_pb(e) -> "Expedition":
+        return Expedition(ID=e.id, Name=e.name, Zone=e.zone, ZoneID=e.zone_id, InstanceID=e.instance_id, Leader=e.leader,
+                          Members=tuple(e.members), SecondsLeft=e.seconds_left, Locked=e.locked, MinPlayers=e.min_players,
+                          MaxPlayers=e.max_players)
+
+
+@dataclass(frozen=True)
+class Lockout:
+    """An expedition lockout not yet run out, as /dzlistlockouts: Event "Replay Timer" (Replay) is the expedition's own."""
+    Expedition: str
+    Event: str
+    SecondsLeft: int
+    Replay: bool = False
+
+
+@dataclass(frozen=True)
 class Me:
     ID: int
     Name: str
@@ -375,6 +407,9 @@ class Me:
     Gender: int = 0         # 0 male, 1 female, 2 neutral
     Resists: Resists = Resists()  # magic, cold, fire, poison, disease now
     GearResists: Resists = NO_RESISTS  # the same without our buffs: base, gear, AAs (all zero from an older server)
+    Expedition: "Expedition | None" = None  # the expedition you are a member of (None: none, or an older server)
+    Lockouts: tuple = ()    # Lockout, your expedition lockouts not yet run out
+    Ducking: bool = False   # crouched (bot.duck())
 
     @property
     def Night(self) -> bool:
@@ -445,6 +480,9 @@ class Me:
             ExpPct=m.exp_pct, AAExpPct=m.aa_exp_pct, AAPoints=m.aa_points, AASplit=m.aa_split, RunSpeed=m.run_speed,
             Disciplines=tuple(m.disciplines), GameHour=m.game_hour, Air=m.air, MaxAir=m.max_air, InWater=m.in_water, Mounted=m.mounted, BankMoney=m.bank_copper,
             Resists=Resists.from_pb(m.resists), GearResists=Resists.from_pb(m.gear_resists),
+            Expedition=Expedition.from_pb(m.expedition) if m.HasField("expedition") else None,
+            Lockouts=tuple(Lockout(lo.expedition, lo.event, lo.seconds_left, lo.replay) for lo in m.lockouts),
+            Ducking=m.ducking,
         )
 
 

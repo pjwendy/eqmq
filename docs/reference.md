@@ -3,7 +3,7 @@
 Generated from the code by `tools/gen_reference.py`; don't edit by hand. The README is the tour; this is the list. Names follow MacroQuest where MacroQuest has one (`Me.PctHPs`, `Spawn.Distance`), and the server's protocol is in [headless-protocol.md](https://github.com/pjwendy/Server/blob/headless/docs/headless-protocol.md).
 
 - The session: [connect](#connect), [Bot](#bot), [CommandResult](#commandresult), [Refused](#refused), [MQPlugin](#mqplugin), [load_plugins](#load_plugins)
-- Top-level objects (TLOs): [Me](#me), [Spawn](#spawn), [Group](#group), [GroupMember](#groupmember), [Raid](#raid), [RaidMember](#raidmember), [Zone](#zone), [ZoneExit](#zoneexit)
+- Top-level objects (TLOs): [Me](#me), [Expedition](#expedition), [Lockout](#lockout), [Spawn](#spawn), [Group](#group), [GroupMember](#groupmember), [Raid](#raid), [RaidMember](#raidmember), [Zone](#zone), [ZoneExit](#zoneexit)
 - What you carry and cast: [Item](#item), [Buff](#buff), [Gem](#gem), [BookSpell](#bookspell), [Resists](#resists), [BotGear](#botgear), [PackItem](#packitem)
 - Results and events: [MoveResult](#moveresult), [NavNote](#navnote), [LootResult](#lootresult), [Merchant](#merchant), [Parcel](#parcel), [Consider](#consider), [Death](#death), [SkillUp](#skillup), [PickPocket](#pickpocket), [ZoneChange](#zonechange), [Chat](#chat), [Message](#message)
 - [Slash commands](#slash-commands)
@@ -79,6 +79,8 @@ eqstr: path to your client's eqstr_us.txt, to render messages sent as string ids
 | `async drag_corpse(corpse: Spawn \| int) -> CommandResult` | /corpse drag: a corpse (yours, or one you're consented to) follows you as you move, within the server's drag distance (Character:DragCorpseDistance). |
 | `async drive(forward: float = 0.0, strafe: float = 0.0, turn: float = 0.0, walk: bool = False, up: float = 0.0, jump: bool = False, heading: float \| None = None) -> CommandResult` | Move as the client does from its keyboard: forward, strafe (right positive) and turn (right positive) each -1..1, backing up at half speed; walk instead of run. It holds about 1.5 s: send it on every change of the keys and about twice a second while one is down. All zero stops. The character keeps to the floor and stops at walls (a stair's step up at most: no climbing), falls off ledges under gravity, and walking into a zone line zones it, as the client's. up -1..1: swim up or down in water, rise or sink while levitating or flying (nothing on the ground). jump: one jump of the client's height from the floor (its endurance taken). heading (0-512): turn to it at once, as the client's mouse look. A moveto or stop ends it. (up, jump and heading need a server from 15 Dec 2026.) |
 | `async drop_corpse(corpse: Spawn \| int \| None = None) -> CommandResult` | /corpse drop: stop dragging a corpse (None: every corpse you drag). |
+| `async duck(duck: bool = True) -> CommandResult` | Crouch, as the duck key (duck=False stands back up); Me.Ducking says which. Ends a walk. |
+| `async dz_quit() -> CommandResult` | Leave your expedition, as /dzquit: out of it at once (Me.Expedition goes); in its zone the server moves you to its safe return (else your bind) after its removal delay (DynamicZone:ClientRemovalDelayMS, a minute here). Refused when in none. |
 | `event(pattern: str) -> Callable` | MQ2 #event: @bot.event("#1# tells you, '#2#'") is called with the captures. |
 | `async face(spawn: Spawn \| int \| None = None) -> CommandResult` | Turn to face a spawn (None: your target), as /face. Melee needs you facing your target. |
 | `free_book_slot() -> int \| None` |  |
@@ -219,6 +221,9 @@ Instantiate every MQPlugin subclass found in directory/*.py (files starting with
 | `Gender` | `int` | 0 male, 1 female, 2 neutral |
 | `Resists` | `Resists` | magic, cold, fire, poison, disease now |
 | `GearResists` | `Resists` | the same without our buffs: base, gear, AAs (all zero from an older server) |
+| `Expedition` | `'Expedition \| None'` | the expedition you are a member of (None: none, or an older server) |
+| `Lockouts` | `tuple` | Lockout, your expedition lockouts not yet run out |
+| `Ducking` | `bool` | crouched (bot.duck()) |
 
 | Property | |
 |---|---|
@@ -238,6 +243,40 @@ Instantiate every MQPlugin subclass found in directory/*.py (files starting with
 | `Buff(name: str) -> Buff \| None` | Your buff whose name contains `name` (case-insensitive). |
 | `Gem(n: int \| str) -> Gem \| None` | Gem n (1-based), or the gem holding a spell by name (case-insensitive). |
 | `from_pb(m: pb.Self) -> "Me"` |  |
+
+### Expedition
+
+The expedition (dynamic zone) you are a member of: an instance of `Zone` a quest made for its members (CreateExpedition). In its
+zone, Zone.InstanceID is InstanceID. bot.dz_quit() leaves it, as /dzquit.
+
+| Field | Type | |
+|---|---|---|
+| `ID` | `int` |  |
+| `Name` | `str` |  |
+| `Zone` | `str` | its zone's short name |
+| `ZoneID` | `int` |  |
+| `InstanceID` | `int` |  |
+| `Leader` | `str` |  |
+| `Members` | `tuple` | every member's name, yours too (clients only: bots aren't members) |
+| `SecondsLeft` | `int` | till the instance ends (its members are then moved to the safe return) |
+| `Locked` | `bool` | no new members |
+| `MinPlayers` | `int` |  |
+| `MaxPlayers` | `int` |  |
+
+| Method | |
+|---|---|
+| `from_pb(e) -> "Expedition"` |  |
+
+### Lockout
+
+An expedition lockout not yet run out, as /dzlistlockouts: Event "Replay Timer" (Replay) is the expedition's own.
+
+| Field | Type | |
+|---|---|---|
+| `Expedition` | `str` |  |
+| `Event` | `str` |  |
+| `SecondsLeft` | `int` |  |
+| `Replay` | `bool` |  |
 
 ### Spawn
 
@@ -752,7 +791,7 @@ One NPC a SpawnQuery found alive in its zone right now.
 
 `await bot.DoCommand(line)` runs these, MacroQuest-style; a plugin adds its own with `bot.register_command(name, handler)`. GM commands are said: `/say #zone qeynos` (if the account's status allows them). EQEmu bot commands go through `/bot`: `/bot follow` is said as `^follow`.
 
-`/attack`, `/auc`, `/auction`, `/bot`, `/cast`, `/con`, `/consider`, `/disband`, `/disc`, `/discipline`, `/doability`, `/face`, `/g`, `/gsay`, `/gu`, `/guildsay`, `/hail`, `/invite`, `/jump`, `/loot`, `/memspell`, `/moveto`, `/msg`, `/ooc`, `/pet`, `/rsay`, `/s`, `/say`, `/shout`, `/sit`, `/stand`, `/stopcast`, `/t`, `/target`, `/tell`, `/travelto`, `/zoneto`
+`/attack`, `/auc`, `/auction`, `/bot`, `/cast`, `/con`, `/consider`, `/disband`, `/disc`, `/discipline`, `/doability`, `/duck`, `/dzquit`, `/face`, `/g`, `/gsay`, `/gu`, `/guildsay`, `/hail`, `/invite`, `/jump`, `/loot`, `/memspell`, `/moveto`, `/msg`, `/ooc`, `/pet`, `/rsay`, `/s`, `/say`, `/shout`, `/sit`, `/stand`, `/stopcast`, `/t`, `/target`, `/tell`, `/travelto`, `/zoneto`
 
 ## Constants
 
@@ -777,7 +816,7 @@ One NPC a SpawnQuery found alive in its zone right now.
 | `LANGUAGES` | `{0: 'Common Tongue', 1: 'Barbarian', 2: 'Erudian', 3: 'Elvish', 4: 'Dark Elvi...` |
 | `PET_COMMANDS` | `{'health': 0, 'leader': 1, 'attack': 2, 'qattack': 3, 'follow': 4, 'guard': 5...` |
 | `RAID_GROUPLESS` | `4294967295` |
-| `SDK_VERSION` | `'eqmq/0.26'` |
+| `SDK_VERSION` | `'eqmq/0.27'` |
 | `WORLD_CONTAINER` | `1000` |
 | `WORLD_SLOT` | `4000` |
 | `WORN_SLOTS` | `{'charm': 0, 'ear1': 1, 'head': 2, 'face': 3, 'ear2': 4, 'neck': 5, 'shoulder...` |

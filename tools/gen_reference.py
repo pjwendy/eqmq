@@ -22,7 +22,7 @@ OUT = ROOT / "docs" / "reference.md"
 # the order classes appear in, grouped as a reader looks for them
 GROUPS = [
     ("The session", ["connect", "Bot", "CommandResult", "Refused", "MQPlugin", "load_plugins"]),
-    ("Top-level objects (TLOs)", ["Me", "Spawn", "Group", "GroupMember", "Raid", "RaidMember", "Zone", "ZoneExit"]),
+    ("Top-level objects (TLOs)", ["Me", "Expedition", "Lockout", "Spawn", "Group", "GroupMember", "Raid", "RaidMember", "Zone", "ZoneExit"]),
     ("What you carry and cast", ["Item", "Buff", "Gem", "BookSpell", "Resists", "BotGear", "PackItem"]),
     ("Results and events", ["MoveResult", "NavNote", "LootResult", "Merchant", "Parcel", "Consider", "Death",
                             "SkillUp", "PickPocket", "ZoneChange", "Chat", "Message"]),

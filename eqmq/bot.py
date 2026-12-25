@@ -19,7 +19,7 @@ from .state import StateMirror
 from .tlo import (BAG_SLOTS_BEGIN, BANK_BAGS_BEGIN, BANK_SLOTS, CON_COLORS, CURSOR_SLOT, FACTIONS, GENERAL_SLOTS, BookSpell, BotGear,
                   Group, Item, Me, Raid, Spawn, Zone, WORLD_CONTAINER, WORLD_SLOT)
 
-SDK_VERSION = "eqmq/0.26"
+SDK_VERSION = "eqmq/0.27"
 COMMAND_TIMEOUT = 10.0
 DESTROY_SEEN_TRIES = 8   # destroy(): looks at the cursor this many times, 0.25 s apart, for the item picked up before destroying it
 CURSOR_BAG_BEGIN = 6010  # what a bag on the cursor holds: 6010 + index (the server's EQ::invbag::CURSOR_BAG_BEGIN)
@@ -652,6 +652,19 @@ class Bot:
 
     async def stand(self) -> CommandResult:
         return await self.sit(False)
+
+    async def duck(self, duck: bool = True) -> CommandResult:
+        """Crouch, as the duck key (duck=False stands back up); Me.Ducking says which. Ends a walk."""
+        cmd = pb.Command()
+        cmd.duck.duck = duck
+        return await self.command(cmd)
+
+    async def dz_quit(self) -> CommandResult:
+        """Leave your expedition, as /dzquit: out of it at once (Me.Expedition goes); in its zone the server moves you to its safe
+        return (else your bind) after its removal delay (DynamicZone:ClientRemovalDelayMS, a minute here). Refused when in none."""
+        cmd = pb.Command()
+        cmd.dz_quit.SetInParent()
+        return await self.command(cmd)
 
     async def moveto(self, x: float, y: float, z: float | None = None, wait: bool = False,
                      timeout: float = 300, avoid: bool = False) -> CommandResult | MoveResult:
@@ -1744,6 +1757,10 @@ class Bot:
             return await self.sit(rest.lower() != "off")
         if word == "/stand":
             return await self.stand()
+        if word == "/duck":
+            return await self.duck(rest.lower() != "off")
+        if word == "/dzquit":
+            return await self.dz_quit()
         if word == "/moveto":
             # MQ2 MoveUtils syntax: /moveto loc <y> <x> [z] | /moveto id <spawn id> | /moveto off
             parts = rest.split()
