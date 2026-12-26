@@ -19,7 +19,7 @@ from .state import StateMirror
 from .tlo import (BAG_SLOTS_BEGIN, BANK_BAGS_BEGIN, BANK_SLOTS, CON_COLORS, CURSOR_SLOT, FACTIONS, GENERAL_SLOTS, BookSpell, BotGear,
                   Group, Item, Me, Raid, Spawn, Zone, WORLD_CONTAINER, WORLD_SLOT)
 
-SDK_VERSION = "eqmq/0.28"
+SDK_VERSION = "eqmq/0.29"
 COMMAND_TIMEOUT = 10.0
 DESTROY_SEEN_TRIES = 8   # destroy(): looks at the cursor this many times, 0.25 s apart, for the item picked up before destroying it
 CURSOR_BAG_BEGIN = 6010  # what a bag on the cursor holds: 6010 + index (the server's EQ::invbag::CURSOR_BAG_BEGIN)
@@ -340,6 +340,67 @@ def _drop(waiting: list, fut) -> None:
     if fut in waiting:
         waiting.remove(fut)
 
+def bot_verb(command: str) -> str:
+    """The bot command's name: "attack" for "/bot ^attack byname Tank", "^attack ..." or "attack"."""
+    words = command.split()
+    if words and words[0].lower() == "/bot":
+        words = words[1:]
+    return words[0].lstrip("^").lower() if words else ""
+
+
+TARGETID_MAX_ARGS = 10  # (the server's bot command parser reads ten arguments after the command; more are dropped)
+
+
+def with_target(command: str, target_id: int) -> str:
+    """`command` ("/bot ^cast heals byname Clr") with "targetid <id>" added: at the end, or right after the command's first argument
+    when the end would be past the arguments the server reads (TARGETID_MAX_ARGS)."""
+    words = command.split()
+    lead = 1 if words and words[0].lower() == "/bot" else 0   # (words[lead] is the ^command)
+    if len(words) - lead - 1 + 2 <= TARGETID_MAX_ARGS:
+        return " ".join(words + ["targetid", str(int(target_id))])
+    at = min(len(words), lead + 2)
+    return " ".join(words[:at] + ["targetid", str(int(target_id))] + words[at:])
+
+
+async def bot_order(bot, command: str, target, explicit: bool, settle: float = 0.2, after: float = 0.4,
+                    back=True) -> "CommandResult":
+    """A bot command that acts on `target` (a Spawn, an entity id, or None for the commander's own target, sent as it is), on any
+    object with Bot's target/DoCommand/Me/attack. `explicit`: the server takes "targetid <id>" on this command (the Server fork's
+    Bots:CommandExplicitTarget; every command with Bots:CommandExplicitTargetAll, else ^cast only): the order names it and the
+    commander's target isn't touched, unless `back` names a spawn the commander should end on (targeted only if it isn't already).
+    Otherwise the stock server's way, the bot acting on its owner's target: target it, wait `settle`, order, wait `after`, then
+    `back`: True what was targeted before (auto-attack back on where targeting oneself turned it off), a spawn or id that one, False
+    staying on `target`. `command` may start with "/bot " or not."""
+    line = command if command.split()[0].lower() == "/bot" else f"/bot {command}"
+    tid = 0 if target is None else (int(target) if isinstance(target, int) else int(target.ID))
+    back_id = None if back is True or back is False or back is None else (int(back) if isinstance(back, int) else int(back.ID))
+    if not tid:
+        return await bot.DoCommand(line)
+    me = getattr(bot, "Me", None)
+    was = int(getattr(me, "TargetID", 0) or 0) if me is not None else 0
+    if explicit:
+        result = await bot.DoCommand(with_target(line, tid))
+        if back_id and was != back_id:
+            await bot.target(back_id)
+        return result
+    mid = getattr(me, "ID", None)
+    swinging = bool(me is not None and tid == mid and was and was != mid and getattr(me, "Combat", False))
+    await bot.target(tid)
+    if settle:
+        await asyncio.sleep(settle)
+    result = await bot.DoCommand(line)
+    if after:
+        await asyncio.sleep(after)
+    if back_id is not None:
+        if back_id != tid:
+            await bot.target(back_id)
+    elif back is True and was and was != tid:
+        await bot.target(was)
+        if swinging:
+            await bot.attack(True)
+    return result
+
+
 class Bot:
     # item ids this session never destroys, sells, hands to a bot or puts in a bot's pack (guarded_refusal): a safety net under the
     # program's own choices, for what it must never lose whatever a list or a database read says. Set it on the instance
@@ -347,6 +408,9 @@ class Bot:
     # the server's ^cast takes "targetid <entity id>" (the Server fork's rule Bots:CommandExplicitTarget on): bot_cast names its target
     # instead of targeting it. Off by default (stock EQEmu): the program that knows the server's rules sets it on the instance
     explicit_bot_targets: bool = False
+    # every bot command takes it, not only ^cast (the fork's build of 26 Dec, its rule Bots:CommandExplicitTargetAll on as well):
+    # bot_command names the target of any order. Off by default; with it off only ^cast does (explicit_bot_targets)
+    explicit_bot_targets_all: bool = False
 
     def __init__(self, network: INetworkClient, token: str, character: str, eqstr: str | None = None):
         self._net = network
@@ -1431,6 +1495,20 @@ class Bot:
             if watch in self._handlers["line"]:
                 self._handlers["line"].remove(watch)
 
+    def explicit_target_for(self, command: str) -> bool:
+        """The server takes "targetid <id>" on this bot command ("^attack ...", "/bot ^cast ...", or just "cast"): ^cast with
+        explicit_bot_targets, every command with explicit_bot_targets_all as well."""
+        return bool(self.explicit_bot_targets) and (bot_verb(command) == "cast" or bool(self.explicit_bot_targets_all))
+
+    async def bot_command(self, command: str, target: "Spawn | int | None" = None, settle: float = 0.2, after: float = 0.4,
+                          back: "bool | Spawn | int" = True) -> CommandResult:
+        """Give your bots an order that acts on a spawn (^attack, ^pull, ^cast, ^depart, ^taunt, ^follow ...) without making it your
+        own target where the server allows: `command` is the bot command ("^attack byname Tank", the "/bot " optional), `target` what
+        it acts on (None: your own target, sent as it is). Where the server takes "targetid <id>" on it (explicit_target_for) the order
+        names it and your target stays where it is; elsewhere you target it, wait `settle`, order, wait `after` and target back
+        (`back`: True what you had, a spawn or id that one, False stay on it). See bot_order."""
+        return await bot_order(self, command, target, self.explicit_target_for(command), settle=settle, after=after, back=back)
+
     async def bot_cast(self, what: str | int, bot_name: str | None = None, target: Spawn | int | None = None,
                        settle: float = 0.2, after: float = 0.4) -> CommandResult:
         """Order your bots to cast (^cast): `what` is a spell type's short name ("heals", "slows", "nukes"), a spell id (as ^cast spellid)
@@ -1442,23 +1520,7 @@ class Bot:
         auto-attack back on if targeting yourself turned it off): the stock server casts on its owner's target only."""
         spell = f"spellid {what}" if isinstance(what, int) else str(what).strip()
         who = f"byname {bot_name}" if bot_name else "spawned"
-        tid = 0 if target is None else (target if isinstance(target, int) else target.ID)
-        if not tid:
-            return await self.DoCommand(f"/bot ^cast {spell} {who}")
-        if self.explicit_bot_targets:
-            return await self.DoCommand(f"/bot ^cast {spell} targetid {tid} {who}")
-        me = self.Me
-        was = me.TargetID if me else 0
-        swinging = bool(me is not None and tid == me.ID and was and was != me.ID and getattr(me, "Combat", False))
-        await self.target(tid)
-        await asyncio.sleep(settle)
-        result = await self.DoCommand(f"/bot ^cast {spell} {who}")
-        await asyncio.sleep(after)
-        if was and was != tid:
-            await self.target(was)
-            if swinging:
-                await self.attack(True)
-        return result
+        return await self.bot_command(f"^cast {spell} {who}", target, settle=settle, after=after)
 
     async def _pack(self, command: str, until, timeout: float = 4, verb: str = "pack") -> list[str]:
         """Send a ^pack (or ^bank) command and collect what it says ("pack ..." lines) until until(line) or timeout."""
